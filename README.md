@@ -4,6 +4,9 @@
 
 # OneEncode
 
+> [!NOTE]
+> **Still in active development.** The maintainer uses it personally for streams, so it stays maintained, but it hasn't seen much work recently.
+
 A local, one-encode-to-many-transcode restreaming pipeline for Windows: decode a live source **exactly once**, then fan out to as many destination-tuned renditions as you need — each one running as its own isolated, supervised process, and each destination getting the format it actually needs instead of one blind push to everywhere.
 
 ## Why
