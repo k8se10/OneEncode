@@ -98,6 +98,7 @@ function App() {
   const [renditions, setRenditions] = useState<RenditionRow[]>([]);
   const [encode, setEncode] = useState<EncodeStatus>({ state: "unknown" });
   const [error, setError] = useState<string | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [saveNotice, setSaveNotice] = useState(false);
   const [broadcastArmed, setBroadcastArmed] = useState(false);
@@ -155,6 +156,7 @@ function App() {
         setLegs(status.legs);
         setRenditions(status.renditions);
         setEncode(status.encode);
+        setProblems(status.problems);
         setBroadcastArmed(status.broadcastArmed);
         setUsingDefaultConfig(status.usingDefaultConfig);
         setError(null);
@@ -294,6 +296,11 @@ function App() {
       )}
 
       {error && <div className="error-banner">{error}</div>}
+      {problems.map((problem) => (
+        <div key={problem} className="error-banner">
+          {problem}
+        </div>
+      ))}
 
       {tab === "configure" ? (
         <ConfigManager token={token} onConfigChanged={() => setSaveNotice(true)} />

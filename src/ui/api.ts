@@ -56,6 +56,7 @@ export function createApiRouter(
       legs,
       renditions,
       encode: { state: encodeState },
+      problems: pipeline.problems(),
       broadcastArmed: pipeline.isArmed(),
       usingDefaultConfig: options.usingDefaultConfig ?? false,
     });

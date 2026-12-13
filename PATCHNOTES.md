@@ -9,6 +9,10 @@
 - **A platform or internet outage no longer stops a destination for good.** It keeps retrying with backoff and shows `problem` until it reconnects.
 - **Restarting the encode from the dashboard brings destinations with it.** If the first encode had failed, destinations were never created, even after a successful restart.
 - **A config reload no longer hangs while OBS is closed** (it waited for video before applying the rest of the change).
+- **A full disk no longer crashes the app** when a log line can't be written.
+- **The relay server (MediaMTX) is restarted if it dies**, and if it can't start (usually a busy port) the dashboard says why instead of the app exiting.
+- **Startup errors keep the window open** with a plain explanation: a bad settings file, or OneEncode already running.
+- **One unexpected internal error no longer ends every stream**; it is logged and the app carries on.
 - **Force-stopping a hung `ffmpeg` kills its whole process tree**, so a shim (such as Chocolatey's) can't leave the real process running.
 
 ### Behaviour change

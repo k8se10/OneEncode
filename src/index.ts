@@ -53,6 +53,22 @@ function openBrowser(url: string): void {
 }
 
 /**
+ * A double-clicked exe closes its console the moment the process exits, taking
+ * the reason with it. Keep it open until the user has had a chance to read it.
+ */
+function holdThenExit(message: string): void {
+  console.error(`\n[oneencode] ${message}`);
+  if (!process.stdin.isTTY) process.exit(1);
+  console.error("\nPress Enter to close this window.");
+  process.stdin.resume();
+  process.stdin.once("data", () => process.exit(1));
+}
+
+// Last line of defence: one unforeseen error must not end every live stream.
+process.on("uncaughtException", (err) => console.error("[oneencode] unexpected error (still running):", err));
+process.on("unhandledRejection", (err) => console.error("[oneencode] unexpected error (still running):", err));
+
+/**
  * Orchestrator entrypoint. Pipeline-building logic lives in src/pipeline.ts
  * (shared with scripts/benchOneEncode.ts) — this file is just startup,
  * config-error handling, and graceful shutdown wiring.
@@ -64,7 +80,8 @@ async function main(): Promise<void> {
   } catch (err) {
     if (err instanceof ConfigError) {
       logEvent({ event: "config_validation_error", message: err.message });
-      process.exit(1);
+      holdThenExit(`Your settings file has a problem, so OneEncode can't start:\n${err.message}`);
+      return;
     }
     throw err;
   }
@@ -78,7 +95,10 @@ async function main(): Promise<void> {
   const pipeline = await startPipeline(config, destinations);
   const configWatcher = watchConfigForHotReload(pipeline);
   console.log(`[oneencode] watching config/legs.local.yaml and config/secrets.local.yaml for changes (hot-reload, no restart needed)`);
-  const ui = startUiServer(pipeline, { usingDefaultConfig });
+  const ui = startUiServer(pipeline, {
+    usingDefaultConfig,
+    onListenError: (message) => void pipeline.stopAll().finally(() => holdThenExit(message)),
+  });
   // Passing the token in the auto-launch URL is a deliberate, documented
   // relaxation of "never put the token in a URL" (CLAUDE.md's UI code
   // rules) — same exception already carved out for the WebSocket connection
@@ -107,5 +127,5 @@ async function main(): Promise<void> {
 
 main().catch((err) => {
   console.error(`[oneencode] fatal error:`, err);
-  process.exit(1);
+  holdThenExit(`OneEncode couldn't start: ${err instanceof Error ? err.message : String(err)}`);
 });

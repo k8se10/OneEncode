@@ -27,7 +27,7 @@ export interface UiServerHandle {
  */
 export function startUiServer(
   pipeline: RunningPipeline,
-  options: { port?: number; usingDefaultConfig?: boolean } = {},
+  options: { port?: number; usingDefaultConfig?: boolean; onListenError?: (message: string) => void } = {},
 ): UiServerHandle {
   const port = options.port ?? 4771;
   const token = loadOrCreateUiToken();
@@ -68,6 +68,17 @@ export function startUiServer(
     sockets.add(ws);
     ws.on("close", () => sockets.delete(ws));
   });
+
+  const onListenError = (err: NodeJS.ErrnoException) => {
+    const message =
+      err.code === "EADDRINUSE"
+        ? `Port ${port} is already in use — OneEncode is probably already running.`
+        : `The dashboard could not start: ${err.message}`;
+    options.onListenError?.(message);
+  };
+  server.on("error", onListenError);
+  // ws re-emits the HTTP server's errors; without a listener that alone is fatal.
+  wss.on("error", () => {});
 
   server.listen(port, "127.0.0.1", () => {
     console.log(`[oneencode-ui] dashboard listening on http://127.0.0.1:${port} (token required — see state/ui-token.txt)`);

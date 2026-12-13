@@ -38,6 +38,7 @@ export interface StatusResponse {
   encode: EncodeStatus;
   broadcastArmed: boolean;
   usingDefaultConfig: boolean;
+  problems: string[];
 }
 
 const TOKEN_KEY = "oneencode-ui-token";

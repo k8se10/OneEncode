@@ -62,6 +62,8 @@ export interface RunningPipeline {
   /** legId -> live supervisor, for callers (e.g. the dashboard) that need to look up a specific leg's current state. */
   legSupervisorsById: Map<string, LegSupervisor>;
   config: RootConfig;
+  /** Plain-English things that are wrong right now, for the dashboard. */
+  problems(): string[];
   /** Stops a leg or the combined encode process ("relay") by id without restarting it. */
   stopManaged(id: string): Promise<void>;
   /**
@@ -182,7 +184,9 @@ function createLegManaged(
 export async function startPipeline(config: RootConfig, destinations: ResolvedDestinations): Promise<RunningPipeline> {
   console.log(`[oneencode] starting relay server...`);
   const relay: RelayServerHandle = startRelayServer();
-  await relay.ready;
+  // Don't hold the dashboard hostage to a relay that can't start (busy port):
+  // it keeps retrying, reports why, and everything else waits on it.
+  await Promise.race([relay.ready, new Promise<void>((resolve) => setTimeout(resolve, 5000).unref())]);
 
   // "auto" (the default) is resolved to a real, empirically-probed boolean
   // here, once, so nothing downstream (argv building, manual restarts via
@@ -264,6 +268,10 @@ export async function startPipeline(config: RootConfig, destinations: ResolvedDe
     },
     get config() {
       return config;
+    },
+    problems: () => {
+      const relayProblem = relay.problem();
+      return relayProblem ? [relayProblem] : [];
     },
     stopManaged: async (id: string) => {
       const managed = managedById.get(id);
