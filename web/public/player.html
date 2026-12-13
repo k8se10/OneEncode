@@ -128,12 +128,32 @@
   #cardRule { height: 1vmin; width: 46vmin; margin-top: 3vmin; background: linear-gradient(90deg, var(--pink), var(--cyan), var(--violet), var(--pink));
               background-size: 200% 100%; animation: run 2s linear infinite; }
 
-  /* ---- stinger transition ---- */
+  /* ---- transition ---- */
   #sting { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; visibility: hidden; }
-  .slat { position: absolute; top: 0; bottom: 0; left: -22vw; width: 144vw; transform: translateX(-160vw) skewX(-16deg); }
   #mark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; }
   #mark .logo { height: 36vmin; max-width: 70vw; filter: drop-shadow(0 1vmin 3vmin rgba(0, 0, 0, .6)); }
   #mark .wordmark { font-size: 10vmin; text-align: center; }
+
+  /* ---- the programme's own picture behind its title card ---- */
+  #cardArt { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; filter: saturate(1.15) blur(.4vmin);
+             transition: opacity .8s ease; -webkit-mask-image: linear-gradient(100deg, transparent 22%, #000 78%); mask-image: linear-gradient(100deg, transparent 22%, #000 78%); }
+  #cardArt.on { opacity: .62; animation: kenburns 14s ease-out both; }
+  @keyframes kenburns { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.18) translate(-2%, -1.5%); } }
+
+  /* ---- live card: rings going out from the marker ---- */
+  #rings { position: absolute; left: 78vw; top: 46vh; }
+  #rings i { position: absolute; width: 16vmin; height: 16vmin; margin: -8vmin; border: .5vmin solid var(--live); border-radius: 50%; opacity: 0; }
+  #card.live #rings i { animation: ring 2.4s ease-out infinite; }
+  #card.live #rings i:nth-child(2) { animation-delay: .8s; }
+  #card.live #rings i:nth-child(3) { animation-delay: 1.6s; }
+  @keyframes ring { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(3.6); opacity: 0; } }
+
+  /* Small hours: quieter. */
+  body.calm .stripe { animation-duration: 18s; opacity: .45; }
+  body.calm #bug .logo { animation: none; }
+  body.calm #bug.on { opacity: .55; }
+  body.demo { cursor: default; }
+  body.demo #stage { background: linear-gradient(130deg, #1d2a3a, #3a4a5c 45%, #223044); }
 </style>
 </head>
 <body>
@@ -164,23 +184,22 @@
 <div id="countdown"><div class="head caps"><i></i>Live in</div><div id="countdownTime"></div></div>
 
 <div id="card">
+  <img id="cardArt" alt="">
+  <div id="rings"><i></i><i></i><i></i></div>
   <div class="stripe" id="s1"></div><div class="stripe" id="s2"></div><div class="stripe" id="s3"></div>
   <div id="cardBrand"><img class="logo" alt=""><div class="wordmark caps name"></div></div>
   <div id="cardBody"><div id="cardTag" class="caps">Stand by</div><div id="cardTitle"></div><div id="cardSub"></div><div id="cardRule"></div></div>
 </div>
 
-<div id="sting">
-  <div class="slat" style="background: var(--pink)"></div>
-  <div class="slat" style="background: var(--cyan)"></div>
-  <div class="slat" style="background: var(--violet)"></div>
-  <div class="slat" style="background: linear-gradient(120deg, var(--deep2), var(--deep))"></div>
-  <div id="mark"><img class="logo" alt=""><div class="wordmark caps name"></div></div>
-</div>
+<div id="sting"><div id="mark"><img class="logo" alt=""><div class="wordmark caps name"></div></div></div>
 
+<script src="/player-look.js"></script>
 <script>
 (function () {
   const BAR_MS = 12000, BAR_AFTER_START_MS = 1500, STRAP_MS = 14000, STRAP_GAP_MS = 900;
-  const STING_MS = 1300, STING_STEP_MS = 70, STING_SWAP_MS = 760, CARD_MIN_MS = 2600;
+  const CARD_MIN_MS = 2600, ENDING_PROMO_MS = 60000;
+  const Look = window.OneEncodeLook;
+  const demo = new URLSearchParams(location.search).has('demo');
   // YouTube shows its own title and buttons for a few seconds as a video starts, so the card stays up
   // that long with the video muted underneath. Rewinding afterwards would only bring them back.
   const EMBED_SETTLE_MS = 5500;
@@ -188,11 +207,14 @@
   let player = null, ready = false, playing = false;
   let seq = -1, videoId = null, paused = false, latest = null, pending = null;
   let durationSentFor = null, barUntil = 0, barDueAt = 0, lastBar = Date.now(), strapUntil = 0, strapFree = 0;
-  let cardUp = true, cardKey = '', cardShownAt = Date.now(), revealTimer = 0, stingBusyUntil = 0, logoVersion = null;
+  let cardUp = true, cardKey = '', cardShownAt = Date.now(), revealTimer = 0, logoVersion = null, themeKey = '', promoFor = null;
   let muted = false;
   const seenNotices = new Set(), notices = [];
 
+  const calm = () => new Date().getHours() < 6;
+
   function post(type, value) {
+    if (demo) return;
     fetch('/player-api/event', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-OneEncode-Player': '1' },
@@ -203,32 +225,21 @@
   const hhmm = (time) => time ? new Date(time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
   const thumbnail = (id) => 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/mqdefault.jpg';
 
-  /** The stinger: layered slats sweep across with the logo, and `swap` happens while the screen is covered. */
   function sting(swap) {
-    if (Date.now() < stingBusyUntil) { setTimeout(() => sting(swap), stingBusyUntil - Date.now()); return; }
-    const total = STING_MS + 3 * STING_STEP_MS;
-    stingBusyUntil = Date.now() + total;
-    $('sting').style.visibility = 'visible';
-    document.querySelectorAll('.slat').forEach((slat, i) => slat.animate([
-      { transform: 'translateX(-160vw) skewX(-16deg)', easing: 'cubic-bezier(.7, 0, .2, 1)' },
-      { transform: 'translateX(0) skewX(-16deg)', offset: .42 },
-      { transform: 'translateX(0) skewX(-16deg)', offset: .62, easing: 'cubic-bezier(.8, 0, .3, 1)' },
-      { transform: 'translateX(165vw) skewX(-16deg)' }
-    ], { duration: STING_MS, delay: i * STING_STEP_MS, fill: 'both' }));
-    $('mark').animate([
-      { opacity: 0, transform: 'translateX(-30vw) scale(.6)' },
-      { opacity: 0, transform: 'translateX(-30vw) scale(.6)', offset: .28, easing: 'cubic-bezier(.34, 1.5, .5, 1)' },
-      { opacity: 1, transform: 'translateX(0) scale(1)', offset: .5 },
-      { opacity: 1, transform: 'translateX(1vw) scale(1.06)', offset: .68, easing: 'cubic-bezier(.8, 0, .3, 1)' },
-      { opacity: 0, transform: 'translateX(60vw) scale(1)' }
-    ], { duration: total, fill: 'both' });
-    setTimeout(swap, STING_SWAP_MS);
-    setTimeout(() => { if (Date.now() >= stingBusyUntil) $('sting').style.visibility = 'hidden'; }, total + 60);
+    Look.transition($('sting'), $('mark'), (latest && latest.transition) || 'shuffle', calm(), swap);
   }
 
   function restart(element, name) { element.classList.remove(name); void element.offsetWidth; element.classList.add(name); }
 
-  function writeCard(tag, title, sub, live) {
+  function writeCard(tag, title, sub, live, art) {
+    $('card').classList.toggle('live', !!live);
+    const picture = $('cardArt');
+    picture.classList.remove('on');
+    if (art) {
+      // The sharpest picture YouTube has, or the one every video has.
+      picture.onload = () => { if (picture.naturalWidth <= 120) picture.src = thumbnail(art); else restart(picture, 'on'); };
+      picture.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(art) + '/maxresdefault.jpg';
+    }
     $('cardTag').textContent = tag; $('cardTag').classList.toggle('live', !!live);
     $('cardTitle').replaceChildren(...String(title || '').split(/\s+/).filter(Boolean).map((word, i) => {
       const outer = document.createElement('span'), inner = document.createElement('span');
@@ -240,14 +251,14 @@
     restart($('cardTag'), 'in'); restart($('cardSub'), 'in');
   }
 
-  function showCard(tag, title, sub, live) {
+  function showCard(tag, title, sub, live, art) {
     clearTimeout(revealTimer); revealTimer = 0;
     const key = [tag, title, sub].join('|');
     if (cardUp && key === cardKey) return;
     cardKey = key;
-    if (cardUp) { writeCard(tag, title, sub, live); return; }
+    if (cardUp) { writeCard(tag, title, sub, live, art); return; }
     cardUp = true; cardShownAt = Date.now();
-    sting(() => { $('card').classList.remove('hidden'); writeCard(tag, title, sub, live); });
+    sting(() => { $('card').classList.remove('hidden'); writeCard(tag, title, sub, live, art); });
   }
 
   /** Wipe from the card to the video, once the card has had long enough to be read. */
@@ -281,6 +292,12 @@
 
   function brand() {
     document.querySelectorAll('.name').forEach((element) => { element.textContent = latest.channelName; });
+    document.body.classList.toggle('calm', calm());
+    const wanted = latest.theme + '|' + latest.logo;
+    if (wanted !== themeKey) {
+      themeKey = wanted;
+      Look.theme(latest.theme || 'auto', latest.logo ? '/player-api/logo?v=' + latest.logo : null);
+    }
     if (latest.logo === logoVersion) return;
     logoVersion = latest.logo;
     document.body.classList.toggle('has-logo', !!logoVersion);
@@ -293,7 +310,7 @@
     const now = Date.now();
 
     if (strapUntil && now >= strapUntil) { strapUntil = 0; strapFree = now + STRAP_GAP_MS; }
-    if (!strapUntil && now >= strapFree && notices.length && now >= stingBusyUntil) {
+    if (!strapUntil && now >= strapFree && notices.length && !Look.busy()) {
       $('strapText').textContent = notices.shift();
       strapUntil = now + STRAP_MS;
     }
@@ -305,6 +322,11 @@
       barDueAt = 0; lastBar = now; barUntil = now + BAR_MS;
       $('progressFill').style.width = '0';
       void $('progressFill').offsetWidth;
+    }
+    // Once, as a programme nears its end, say what follows it.
+    const ending = latest.endsAt ? latest.endsAt - now : Infinity;
+    if (every && playing && !cardUp && !strap && ending > 15000 && ending < ENDING_PROMO_MS && promoFor !== seq) {
+      promoFor = seq; lastBar = now; barUntil = now + BAR_MS;
     }
     const bar = now < barUntil && !strap && !cardUp && !!latest.videoId;
     if (bar) fillBar();
@@ -329,15 +351,17 @@
         onStateChange: (e) => {
           playing = e.data === YT.PlayerState.PLAYING;
           if (playing) { revealVideo(); post('playing', 0); }
-          else if (e.data === YT.PlayerState.ENDED) { showCard('Coming up next', latest && latest.next ? latest.next.title : ''); post('ended', 0); }
+          else if (e.data === YT.PlayerState.ENDED) { showCard('Coming up next', latest && latest.next ? latest.next.title : '', '', false, latest && latest.next && latest.next.videoId); post('ended', 0); }
         },
         onError: (e) => { showCard('One moment', 'We’ll be right back'); post('error', e.data); }
       }
     });
   };
-  const script = document.createElement('script');
-  script.src = 'https://www.youtube.com/iframe_api';
-  document.head.appendChild(script);
+  if (!demo) {
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(script);
+  }
 
   function load(state) {
     muted = true;
@@ -365,7 +389,7 @@
       // A new sequence number always means (re)load, even when it's the same video again.
       if (state.seq !== seq || state.videoId !== videoId) {
         seq = state.seq; videoId = state.videoId; durationSentFor = null;
-        showCard(state.startSeconds > 30 ? 'Continuing' : 'Coming up', state.title, state.publishedText);
+        showCard(state.startSeconds > 30 ? 'Continuing' : 'Coming up', state.title, state.publishedText, false, state.videoId);
         if (ready) load(state); else pending = state;
       }
       if (!ready) return;
@@ -373,8 +397,33 @@
       else if (!state.paused && paused) { paused = false; player.playVideo(); }
     } catch (e) { /* server briefly unreachable: keep playing what we have */ }
   }
-  setInterval(poll, 1000);
-  poll();
+  /** The preview in the app: every graphic in turn, over a blank picture, touching nothing. */
+  async function runDemo() {
+    document.body.classList.add('demo');
+    let look = {};
+    try { look = await (await fetch('/player-api/look')).json(); } catch (e) { return; }
+    const art = look.sample;
+    const base = Object.assign({ overlayEveryMinutes: 0, notices: [], videoId: art || 'demo', countdown: null }, look);
+    const sample = () => Object.assign(base, {
+      title: look.sampleTitle || 'Your last stream', startedAt: Date.now() - 1800000, endsAt: Date.now() + 2400000,
+      next: { kind: 'live', videoId: art, title: 'Friday night live', at: Date.now() + 2400000 }
+    });
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    const reveal = () => { cardUp = false; cardKey = ''; sting(() => $('card').classList.add('hidden')); };
+    latest = sample(); brand(); playing = false;
+    for (;;) {
+      showCard('Coming up', latest.title, 'Repeat', false, art); await wait(3800);
+      reveal(); await wait(2000);
+      barUntil = Date.now() + 5000; await wait(5600);
+      notices.push('Friday night live is now at 20:00'); await wait(5000); strapUntil = Date.now(); await wait(1200);
+      latest.countdown = { title: 'Friday night live', at: Date.now() + 9000 }; await wait(5000); latest.countdown = null;
+      showCard('Live', 'Friday night live', '', true); await wait(4200);
+      latest = sample();
+    }
+  }
+
+  if (demo) runDemo();
+  else { setInterval(poll, 1000); poll(); }
   setInterval(paint, 200);
 
   // Heartbeat: the stall watchdog relies on this to know the video is really advancing.

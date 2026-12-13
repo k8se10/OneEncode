@@ -2,6 +2,7 @@ import path from "node:path";
 import express, { Router, type Request, type Response, type NextFunction } from "express";
 import { createEngine, type PlayerEvent, type SlotInput } from "./engine.js";
 import { createLogoStore, MAX_LOGO_BYTES } from "./logo.js";
+import { THEMES, TRANSITIONS } from "./look.js";
 import { createDownloads } from "../downloads/downloads.js";
 import { FRAME_RATES, HEIGHTS, type Quality } from "../downloads/ytdlp.js";
 import { createRerunStore } from "./store.js";
@@ -59,6 +60,11 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
 
   const player = Router();
   player.use(localPlayerOnly);
+  /** What the app's preview needs; reading it starts nothing. */
+  player.get("/look", (_req, res) => {
+    const { channelName, channelBug, look, items } = store.data;
+    res.json({ channelName, channelBug, ...look, logo: logo.current()?.version ?? null, sample: items[0]?.id ?? null, sampleTitle: items[0]?.title ?? null });
+  });
   player.get("/state", (_req, res) => {
     if (!accepted()) {
       // A plain stand-by card, without starting anything.
@@ -66,7 +72,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       res.json({ seq: 0, videoId: null, channelName, channelBug, overlayEveryMinutes: 0, hold: null, countdown: null, notices: [], logo: null });
       return;
     }
-    res.json({ ...engine.snapshot(), logo: logo.current()?.version ?? null });
+    res.json({ ...engine.snapshot(), ...store.data.look, logo: logo.current()?.version ?? null });
   });
   player.get("/logo", (_req, res) => {
     const current = logo.current();
@@ -108,6 +114,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       ownerCode: store.data.ownerCode,
       downloadFolder: store.data.downloadFolder,
       quality: store.data.quality,
+      look: store.data.look,
       downloads: downloads.status(),
       queue: store.data.queue,
       items: store.data.items,
@@ -145,7 +152,9 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     res.json({ added, found: ids.length });
   });
   control.post("/settings", (req, res) => {
-    const { overlayEveryMinutes, channelName, channelBug } = (req.body ?? {}) as Record<string, unknown>;
+    const { overlayEveryMinutes, channelName, channelBug, theme, transition } = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof theme === "string" && THEMES.includes(theme)) store.data.look.theme = theme;
+    if (typeof transition === "string" && TRANSITIONS.includes(transition)) store.data.look.transition = transition;
     if (overlayEveryMinutes !== undefined) {
       const minutes = Number(overlayEveryMinutes);
       if (!Number.isFinite(minutes) || minutes < 0 || minutes > 240) {

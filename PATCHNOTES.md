@@ -4,6 +4,7 @@
 
 ### What's New
 
+- **Themes, transitions and motion.** The channel has colour themes (including one taken from your logo), four transitions, each video's artwork on its title card, a "next" reminder as a video ends and calmer graphics overnight, with a preview in the app. The app itself has a new violet look with more movement.
 - **Download your own videos.** Prove a channel is yours by putting a one-off code in its description (no sign-in), then import its past live streams and download them at source quality or a chosen resolution and frame rate. Only that channel's videos can be downloaded. Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed. YouTube's terms do not allow this, so the risk notice asks you to accept it again.
 - **Risk notice for the rerun channel.** The channel draws over YouTube's embedded player, which YouTube's terms do not allow. Before it will run you have to read and accept a notice that this can put your accounts at risk and that you take on that responsibility.
 - **Channel schedule and on-screen graphics.** Book reruns and live shows into weekly or one-off slots. Live takes priority: a rerun on air is split and finishes afterwards, and viewers see a notice whenever the schedule changes. The player has animated TV-style graphics, with your own logo if you add one. Each video starts muted behind the title card for a few seconds while YouTube's opening controls clear.

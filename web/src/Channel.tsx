@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { acceptTerms, addReruns, downloadsPost, fetchReruns, removeLogo, rerunAction, rerunItemAction, saveRerunSettings, uploadLogo, type RerunStatus } from "./rerunsApi";
+import { acceptTerms, addReruns, downloadsPost, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, type RerunStatus } from "./rerunsApi";
 import { LiveControls, Schedule } from "./Schedule";
 import { MyVideos } from "./MyVideos";
+import { Look } from "./Look";
 
 export function useReruns(token: string) {
   const [reruns, setReruns] = useState<RerunStatus | null>(null);
@@ -149,50 +150,7 @@ export function Channel({ token }: { token: string }) {
 
       <MyVideos token={token} reruns={reruns} run={run} />
 
-      <section className="panel stack">
-        <h2>On-screen look</h2>
-        <label className="panel-row hint">
-          Channel name
-          <input
-            maxLength={40}
-            defaultValue={reruns.channelName}
-            onBlur={(e) => run(() => saveRerunSettings(token, { channelName: e.target.value }))}
-          />
-        </label>
-        <div className="panel-row">
-          {reruns.logo ? (
-            <img className="logo-preview" src={`http://localhost:${location.port || "4771"}/player-api/logo?v=${reruns.logo}`} alt="Channel logo" />
-          ) : (
-            <span className="hint">No logo yet. A PNG with a transparent background looks best.</span>
-          )}
-          <label className="btn small">
-            {reruns.logo ? "Change logo" : "Choose logo"}
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void run(() => uploadLogo(token, file));
-              }}
-            />
-          </label>
-          {reruns.logo && (
-            <button className="btn small" onClick={() => run(() => removeLogo(token))}>
-              Remove
-            </button>
-          )}
-        </div>
-        <label className="hint">
-          <input
-            type="checkbox"
-            checked={reruns.channelBug}
-            onChange={(e) => run(() => saveRerunSettings(token, { channelBug: e.target.checked }))}
-          />{" "}
-          Keep the logo in the top corner
-        </label>
-      </section>
+      <Look token={token} reruns={reruns} run={run} />
 
       {reruns.upNext.length > 0 && (
         <section className="panel stack">

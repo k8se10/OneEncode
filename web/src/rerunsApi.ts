@@ -29,6 +29,7 @@ export interface SlotDraft {
 }
 
 export interface RerunStatus {
+  look: { theme: string; transition: string };
   owner: { channelId: string; url: string; name: string } | null;
   ownerCode: string | null;
   downloadFolder: string;
@@ -87,7 +88,7 @@ export const addReruns = async (token: string, text: string): Promise<{ added: n
 
 export const saveRerunSettings = async (
   token: string,
-  settings: { overlayEveryMinutes?: number; channelName?: string; channelBug?: boolean },
+  settings: { overlayEveryMinutes?: number; channelName?: string; channelBug?: boolean; theme?: string; transition?: string },
 ): Promise<void> => {
   await request(token, "/settings", settings);
 };

@@ -52,6 +52,7 @@ export interface RerunData {
   ownerCode: string | null;
   downloadFolder: string;
   quality: Quality;
+  look: { theme: string; transition: string };
 }
 
 const MAX_HISTORY = 5000;
@@ -78,6 +79,7 @@ function empty(): RerunData {
     ownerCode: null,
     downloadFolder: path.join(os.homedir(), "Videos", "OneEncode", "streams"),
     quality: { height: 0, fps: 0 },
+    look: { theme: "auto", transition: "shuffle" },
   };
 }
 
