@@ -101,6 +101,14 @@ export const restartPolicySchema = z.object({
   backoffMaxMs: z.number().int().positive().default(60000),
 });
 
+/** See health/diskGuard.ts. Every field has a default, so existing config files need no change. */
+export const diskGuardSchema = z.object({
+  warnFreeGb: z.number().nonnegative().default(20),
+  stopFreeGb: z.number().nonnegative().default(5),
+  deleteOldRecordings: z.boolean().default(false),
+});
+export type DiskGuardConfig = z.infer<typeof diskGuardSchema>;
+
 export const rootConfigSchema = z
   .object({
     ingest: z.object({
@@ -111,6 +119,7 @@ export const rootConfigSchema = z
     renditions: z.array(renditionSchema).min(1),
     legs: z.array(legSchema).min(1),
     restartPolicy: restartPolicySchema.default({}),
+    diskGuard: diskGuardSchema.default({}),
   })
   .superRefine((config, ctx) => {
     const renditionIds = new Set<string>();

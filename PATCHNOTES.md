@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### What's New
+
+- **Disk protection.** The dashboard warns when space is low, and recording stops before the disk fills while live destinations carry on. Deleting old recordings is off unless you turn it on (`diskGuard` in the config).
+
 ### Fixed
 
 - **Waiting for OBS no longer times out.** Starting OneEncode before OBS used to exhaust the restart limit within a couple of minutes and mark the encode failed for good. It now waits indefinitely and shows `waiting`.

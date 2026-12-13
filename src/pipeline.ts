@@ -7,6 +7,7 @@ import { buildCopyArgv, type RenditionEncodeTarget } from "./legs/argvBuilder.js
 import { superviseLeg, type LegSupervisor } from "./health/monitor.js";
 import { createBroadcastArmState } from "./health/broadcastArm.js";
 import { createSourceGate, type SourceGate } from "./health/sourceGate.js";
+import { createDiskGuard } from "./health/diskGuard.js";
 import { groupLegsByRendition, buildRenditionUrl } from "./rendition/group.js";
 import { resolveOutputPath } from "./destinations/localFileDestination.js";
 import { resolveRtmpDestination } from "./destinations/rtmpDestination.js";
@@ -64,6 +65,8 @@ export interface RunningPipeline {
   config: RootConfig;
   /** Plain-English things that are wrong right now, for the dashboard. */
   problems(): string[];
+  /** True while a recording is stopped because the disk is nearly full. */
+  isDiskStopped(legId: string): boolean;
   /** Stops a leg or the combined encode process ("relay") by id without restarting it. */
   stopManaged(id: string): Promise<void>;
   /**
@@ -246,6 +249,40 @@ export async function startPipeline(config: RootConfig, destinations: ResolvedDe
   }
   console.log(`[oneencode] ${renditionTargets.length} rendition(s) inside the combined encode, ${legIds.length} leg(s) configured. Waiting for video.`);
 
+  // The raw stop/restart, without telling the disk guard the user did it.
+  async function stopOne(id: string): Promise<void> {
+    const managed = managedById.get(id);
+    if (!managed) throw new Error(`No managed leg/process with id "${id}"`);
+    await managed.supervisor.stop();
+  }
+  async function restartOne(id: string): Promise<void> {
+    const managed = managedById.get(id);
+    if (!managed) throw new Error(`No managed leg/process with id "${id}"`);
+    if (managed.type === "rtmp-push" && !broadcastArm.isArmed()) {
+      throw new Error(
+        `Broadcast is not armed — leg "${id}" pushes to a real external platform. Arm broadcasting first, then go live.`,
+      );
+    }
+    await managed.supervisor.stop();
+    const fresh = managed.start();
+    if (managed.type === "relay") combinedEncode = fresh;
+    managedById.set(id, { ...managed, supervisor: fresh });
+  }
+
+  const diskGuard = createDiskGuard({
+    getSettings: () => config.diskGuard,
+    getArchives: () =>
+      config.legs.flatMap((leg) => {
+        const managed = managedById.get(leg.id);
+        if (leg.type !== "local-file" || !managed) return [];
+        const { id, outputDir, filenamePattern } = leg;
+        return [{ id, outputDir, filenamePattern, active: managed.supervisor.getState() !== "stopped" }];
+      }),
+    stop: stopOne,
+    resume: restartOne,
+  });
+  diskGuard.start();
+
   function asMap(ids: string[]): Map<string, LegSupervisor> {
     return new Map(ids.map((id) => [id, managedById.get(id)!.supervisor]));
   }
@@ -271,27 +308,19 @@ export async function startPipeline(config: RootConfig, destinations: ResolvedDe
     },
     problems: () => {
       const relayProblem = relay.problem();
-      return relayProblem ? [relayProblem] : [];
+      return [...(relayProblem ? [relayProblem] : []), ...diskGuard.problems()];
     },
+    isDiskStopped: (id: string) => diskGuard.isHolding(id),
     stopManaged: async (id: string) => {
-      const managed = managedById.get(id);
-      if (!managed) throw new Error(`No managed leg/process with id "${id}"`);
-      await managed.supervisor.stop();
+      diskGuard.forget(id);
+      await stopOne(id);
     },
     restartManaged: async (id: string) => {
-      const managed = managedById.get(id);
-      if (!managed) throw new Error(`No managed leg/process with id "${id}"`);
-      if (managed.type === "rtmp-push" && !broadcastArm.isArmed()) {
-        throw new Error(
-          `Broadcast is not armed — leg "${id}" pushes to a real external platform. Arm broadcasting first, then go live.`,
-        );
-      }
-      await managed.supervisor.stop();
-      const fresh = managed.start();
-      if (managed.type === "relay") combinedEncode = fresh;
-      managedById.set(id, { ...managed, supervisor: fresh });
+      diskGuard.forget(id);
+      await restartOne(id);
     },
     stopAll: async () => {
+      diskGuard.close();
       await Promise.all(legIds.map((id) => managedById.get(id)!.supervisor.stop()));
       await managedById.get("relay")!.supervisor.stop();
       stopRelayServer(relay);
@@ -350,6 +379,9 @@ export async function startPipeline(config: RootConfig, destinations: ResolvedDe
       });
       const legsToRestart = [...plan.legsToRestart, ...secretChangedLegs];
       const noChanges = plan.noChanges && secretChangedLegs.length === 0;
+
+      // Read live by the disk guard and needs no process rebuilt.
+      config = { ...config, diskGuard: newConfig.diskGuard };
 
       if (noChanges) {
         console.log(`[oneencode] config reload: no actionable changes`);

@@ -25,7 +25,7 @@ export function createApiRouter(
 
     const legs = pipeline.config.legs.map((leg) => {
       const supervisor = pipeline.legSupervisorsById.get(leg.id);
-      const state = supervisor?.getState() ?? "unknown";
+      const state = pipeline.isDiskStopped(leg.id) ? "disk-full" : (supervisor?.getState() ?? "unknown");
       return {
         ...redactObject(leg),
         state,

@@ -261,6 +261,22 @@ restartPolicy:
   at which a leg is shown as **problem** while it keeps retrying. Waiting for
   OBS is not a restart and never counts.
 
+## Disk space (`diskGuard`)
+
+Optional; these are the defaults.
+
+```yaml
+diskGuard:
+  warnFreeGb: 20             # warn on the dashboard below this
+  stopFreeGb: 5              # stop local recordings below this
+  deleteOldRecordings: false # true: delete a leg's oldest recordings to stay above warnFreeGb
+```
+
+Only local recordings are affected; live destinations keep running. A stopped
+recording resumes by itself once free space reaches twice `stopFreeGb`.
+Deletion only ever touches files named by that leg's own `filenamePattern`
+(which must contain `{timestamp}`), and always keeps the newest one.
+
 ## Encoder selection and the NVENC session ceiling
 
 `encoderPreference` is walked in order at orchestrator startup. NVENC-family
