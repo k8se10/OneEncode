@@ -51,6 +51,7 @@ describe("downloaded files and the download notice", () => {
 
   it("plays only a downloaded file, and serves it in ranges so it can be sought", async () => {
     await post("/reruns/add", { text: id });
+    await post("/reruns/air/start", { openingSeconds: 0 });
     expect((await state()).videoId).toBeNull();
     expect((await fetch(`${base}/player-api/media/${id}`)).status).toBe(404);
 

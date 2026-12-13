@@ -53,6 +53,8 @@ export interface StyleField {
 }
 
 export interface RerunStatus {
+  onAir: boolean;
+  openingSeconds: number;
   switching: { id: string; at: number } | null;
   screens: Array<{ id: string; kind: ScreenKind; picture: string }>;
   scanning: string | null;
@@ -193,6 +195,10 @@ export const switchTo = async (token: string, id: string, seconds: number): Prom
 
 export const cancelSwitch = async (token: string): Promise<void> => {
   await request(token, "/switch/cancel", {});
+};
+
+export const channelAir = async (token: string, action: "start" | "stop", openingSeconds?: number): Promise<void> => {
+  await request(token, `/air/${action}`, { openingSeconds });
 };
 
 export const removeLogo = async (token: string): Promise<void> => {

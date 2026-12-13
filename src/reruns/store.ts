@@ -64,6 +64,8 @@ export interface RerunData {
   quality: Quality;
   look: Look;
   label: Label;
+  /** Seconds of countdown before the first video after Go Live. */
+  openingSeconds: number;
   screens: TaughtScreen[];
 }
 
@@ -93,6 +95,7 @@ function empty(): RerunData {
     quality: { height: 0, fps: 0 },
     look: { theme: "genre", overrides: {} },
     label: "repeat",
+    openingSeconds: 30,
     screens: [],
   };
 }

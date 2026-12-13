@@ -142,7 +142,7 @@ function Dashboard({ token, onAuthLost }: { token: string; onAuthLost: () => voi
           goToChannel={() => setTab("channel")}
         />
       ) : tab === "channel" ? (
-        <Channel token={token} />
+        <Channel token={token} status={status} />
       ) : tab === "platforms" ? (
         <Platforms token={token} armed={status.broadcastArmed} />
       ) : (

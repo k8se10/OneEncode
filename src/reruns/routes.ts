@@ -56,7 +56,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   const store = createRerunStore(dataFile);
   /** The channel plays downloaded files only. */
   const onDisk = (item: LibraryItem) => !!item.file && fs.existsSync(item.file);
-  const engine = createEngine(store, { available: onDisk });
+  const engine = createEngine(store, { available: onDisk, startsOnAir: false });
   const screens = createScreens(store);
   // A new download is checked for waiting screens straight away, as are any that were missed.
   const downloads = createDownloads(store, undefined, (id) => void screens.scan([id]));
@@ -196,6 +196,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       downloadFolder: store.data.downloadFolder,
       quality: store.data.quality,
       label: store.data.label,
+      openingSeconds: store.data.openingSeconds,
       look: { theme: store.data.look.theme, overrides: cleanOverrides(store.data.look.overrides) },
       lookOptions: {
         fields: FIELDS,
@@ -341,6 +342,16 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     store.save();
     res.json({ ok: true });
   });
+
+  control.post("/air/start", (req, res) => {
+    const asked = Number(req.body?.openingSeconds);
+    if (Number.isFinite(asked)) {
+      store.data.openingSeconds = Math.min(300, Math.max(0, Math.round(asked)));
+      store.save();
+    }
+    attempt(res, () => engine.goOnAir(store.data.openingSeconds));
+  });
+  control.post("/air/stop", (_req, res) => attempt(res, () => engine.goOffAir()));
 
   const actions = { skip: engine.skip, pause: engine.pause, resume: engine.resume, reshuffle: engine.reshuffle };
   for (const [name, action] of Object.entries(actions)) {

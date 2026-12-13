@@ -19,7 +19,7 @@ export function LiveControls({ token, reruns, run }: { token: string; reruns: Re
     <section className={`panel panel-row ${hold ? "live-panel" : ""}`}>
       <div className="card-body">
         <strong>
-          {!hold ? "Going live?" : hold.kind === "standby" ? `${hold.title} is due. Are you ready?` : `Live: ${hold.title}`}
+          {!hold ? "Doing a live show?" : hold.kind === "standby" ? `${hold.title} is due. Are you ready?` : `Live: ${hold.title}`}
         </strong>
         <span className="hint">
           {!hold
@@ -31,7 +31,7 @@ export function LiveControls({ token, reruns, run }: { token: string; reruns: Re
       </div>
       {hold?.kind !== "live" && (
         <button className="btn primary" onClick={() => run(() => liveAction(token, "start"))}>
-          {hold ? "I'm live" : "Go live now"}
+          {hold ? "I'm live" : "Start a live show"}
         </button>
       )}
       {hold && (

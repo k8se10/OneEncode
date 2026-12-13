@@ -36,6 +36,8 @@ export interface PlayerSnapshot {
   /** A live show starting within a few minutes. */
   countdown: { title: string; at: number } | null;
   notices: Notice[];
+  /** The countdown before the first video, after Go Live. */
+  opening?: { at: number } | null;
 }
 
 export interface Programme {
@@ -60,6 +62,8 @@ export interface EngineOptions {
   stallSeconds?: number;
   /** Whether a video can be played right now; the app requires its downloaded file. */
   available?: (item: LibraryItem) => boolean;
+  /** The app starts off air and waits for the streamer. */
+  startsOnAir?: boolean;
 }
 
 /** Without a poll for this long, no player is on screen: don't burn videos or retries. */
@@ -99,6 +103,12 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
   /** The history entry for what's on now, until it has actually played. */
   let unplayed: object | null = null;
   let upcoming: SmartPick[] = [];
+  let onAir = options.startsOnAir ?? true;
+  /** Whether to pick up the interrupted video where it stopped, next time something starts. */
+  let resumeSaved = true;
+  /** While the opening countdown runs, nothing is on yet. */
+  let startsAt = 0;
+  const opening = () => onAir && clock.now() < startsAt;
   /** A change of programme the streamer has confirmed, counting down on screen. */
   let switching: { id: string; at: number } | null = null;
   let notices: Array<Notice & { at: number }> = [];
@@ -117,6 +127,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
 
   function begin(item: LibraryItem, from: number, record: boolean): void {
     current = item;
+    resumeSaved = false;
     startAt = position = from;
     attempts = reload = 0;
     phase = "loading";
@@ -172,7 +183,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     store.data.hold = null;
     phase = "idle";
     const resuming = store.data.delayed.length ? null : store.data.interrupted;
-    advance();
+    if (onAir) advance();
     store.save();
     const now = store.get(store.data.currentId ?? "");
     if (now) announce(resuming?.id === now.id ? `${onAirTitle(now)} continues` : `Now showing: ${onAirTitle(now)}`);
@@ -285,9 +296,9 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
 
   /** Puts something on once a player is there to show it, resuming where a restart left off. */
   function wake(): void {
-    if (current || store.data.hold) return;
+    if (!onAir || opening() || current || store.data.hold) return;
     const saved = store.data.currentId ? store.get(store.data.currentId) : undefined;
-    if (saved && canPlay(saved) && seq === 0) begin(saved, Math.max(0, store.data.resumeSeconds - 3), false);
+    if (saved && canPlay(saved) && resumeSaved) begin(saved, Math.max(0, store.data.resumeSeconds - 3), false);
     else if (playableItems().length) advance();
   }
 
@@ -342,7 +353,37 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     };
   }
 
+  /** Off air there's nothing to change: it goes to the front for when the channel starts. */
+  function playFirst(id: string): true {
+    store.data.queue = [id, ...store.data.queue.filter((queued) => queued !== id)];
+    resumeSaved = false;
+    store.save();
+    return true;
+  }
+
   return {
+    /** `opensIn` holds an opening countdown first, so platforms and viewers catch up before the first video. */
+    goOnAir(opensIn = 0): void {
+      if (onAir) return;
+      onAir = true;
+      startsAt = clock.now() + opensIn * 1000;
+    },
+    /** Stops the channel, keeping the place in the video that was on. */
+    goOffAir(): void {
+      onAir = false;
+      startsAt = 0;
+      switching = null;
+      store.data.hold = null;
+      if (current) {
+        store.data.currentId = current.id;
+        store.data.resumeSeconds = position;
+        current = null;
+        resumeSaved = true;
+        seq++;
+      }
+      phase = "idle";
+      store.save();
+    },
     onAir: announcements,
     addSlot(input: SlotInput): Slot {
       checkSlot(input);
@@ -409,6 +450,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
         startedAt,
         endsAt,
         ...announcements(),
+        opening: opening() ? { at: startsAt } : null,
         seq,
         reload,
         videoId: current?.id ?? null,
@@ -462,6 +504,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
 
     /** Call about once a second: drives retries and the stall watchdog. */
     tick(): void {
+      if (!onAir || opening()) return;
       runSchedule();
       if (switching && clock.now() >= switching.at) {
         const item = store.get(switching.id);
@@ -492,6 +535,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       const item = store.get(id);
       if (!item || store.data.hold || !available(item)) return false;
       store.unflag(id);
+      if (!onAir || opening()) return playFirst(id);
       if (seconds <= 0) {
         switching = null;
         begin(item, 0, true);
@@ -507,7 +551,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       announce("The change of programme is off");
     },
     skip(): void {
-      if (!store.data.hold) advance();
+      if (onAir && !opening() && !store.data.hold) advance();
     },
     pause(): void {
       if (current) phase = "paused";
@@ -521,6 +565,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       const item = store.get(id);
       if (!item || store.data.hold || !available(item)) return false;
       store.unflag(id);
+      if (!onAir || opening()) return playFirst(id);
       begin(item, 0, true);
       return true;
     },
@@ -550,6 +595,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
         upNext: upNext(5),
         hold: store.data.hold,
         switching,
+        onAir,
         interrupted: store.data.interrupted,
         schedule: airings(clock.now(), clock.now() + 7 * DAY_MS).map((o) => ({
           slotId: o.slot.id,

@@ -4,6 +4,8 @@ import { LiveControls, Schedule } from "./Schedule";
 import { MyVideos } from "./MyVideos";
 import { Look } from "./Look";
 import { Screens } from "./Screens";
+import { ChannelAir } from "./OnAir";
+import type { StatusResponse } from "./api";
 import { ConfirmSwitch, PendingSwitch } from "./Switch";
 
 export function useReruns(token: string) {
@@ -39,7 +41,7 @@ const LABELS: Array<[Label, string]> = [
   ["none", "No label"],
 ];
 
-export function Channel({ token }: { token: string }) {
+export function Channel({ token, status }: { token: string; status: StatusResponse }) {
   const { reruns, refresh } = useReruns(token);
   const [links, setLinks] = useState("");
   const [search, setSearch] = useState("");
@@ -95,11 +97,12 @@ export function Channel({ token }: { token: string }) {
       )}
 
       {confirming && (
-        <ConfirmSwitch key={confirming} token={token} id={confirming} title={byId.get(confirming)?.title ?? ""} run={run} onClose={() => setConfirming(null)} />
+        <ConfirmSwitch key={confirming} token={token} id={confirming} title={byId.get(confirming)?.title ?? ""} onAir={reruns.onAir} run={run} onClose={() => setConfirming(null)} />
       )}
       <PendingSwitch token={token} reruns={reruns} run={run} />
 
-      <LiveControls token={token} reruns={reruns} run={run} />
+      <ChannelAir token={token} reruns={reruns} status={status} run={run} />
+      {reruns.onAir && <LiveControls token={token} reruns={reruns} run={run} />}
 
       <section className="panel stack">
         <div className="panel-row">
@@ -127,7 +130,7 @@ export function Channel({ token }: { token: string }) {
           </div>
         ) : (
           <p className="hint">
-            {reruns.items.length ? "Starts when OBS opens the player below, once a stream has been downloaded." : "Import and download some of your past streams to get started."}
+            {reruns.items.length ? "Nothing on. Press Go Live when you're ready." : "Import and download some of your past streams to get started."}
           </p>
         )}
         <div className={`check ${reruns.playerConnected ? "ok" : ""}`}>

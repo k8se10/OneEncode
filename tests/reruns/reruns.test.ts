@@ -110,6 +110,34 @@ describe("rerun engine", () => {
     expect(engine.snapshot().videoId).toBeNull();
   });
 
+  it("stays off air until started, and keeps its place when stopped", () => {
+    const { store } = setup();
+    const engine = createEngine(store, { clock, startsOnAir: false });
+    expect(engine.snapshot().videoId).toBeNull();
+    expect(engine.switchTo(ids[2], 30)).toBe(true);
+    expect(engine.snapshot().videoId).toBeNull();
+    engine.goOnAir();
+    const first = engine.snapshot();
+    expect(first.videoId).toBe(ids[2]);
+    engine.event(first.seq, "progress", 90);
+    engine.goOffAir();
+    expect(engine.snapshot().videoId).toBeNull();
+    engine.goOnAir();
+    expect(engine.snapshot()).toMatchObject({ videoId: ids[2], startSeconds: 87 });
+  });
+
+  it("holds an opening countdown before the first video", () => {
+    const { store } = setup();
+    const engine = createEngine(store, { clock, startsOnAir: false });
+    engine.goOnAir(30);
+    expect(engine.snapshot()).toMatchObject({ videoId: null, opening: { at: now + 30_000 } });
+    engine.skip();
+    expect(engine.snapshot().videoId).toBeNull();
+    run(engine, 31);
+    expect(engine.snapshot().videoId).not.toBeNull();
+    expect(engine.snapshot().opening).toBeNull();
+  });
+
   it("only plays what has been downloaded", () => {
     const { store } = setup();
     const engine = createEngine(store, { clock, available: (item) => item.id === ids[1] });

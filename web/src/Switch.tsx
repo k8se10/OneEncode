@@ -15,7 +15,7 @@ const DELAYS: Array<[number, string]> = [
 const KINDS = { starting: "Starting soon", brb: "Be right back", ending: "Ending" };
 
 /** "Play now": check the video over, show what will be cut, then count viewers into it. */
-export function ConfirmSwitch({ token, id, title, run, onClose }: { token: string; id: string; title: string; run: Run; onClose: () => void }) {
+export function ConfirmSwitch({ token, id, title, onAir, run, onClose }: { token: string; id: string; title: string; onAir: boolean; run: Run; onClose: () => void }) {
   const [found, setFound] = useState<Prepared | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [delay, setDelay] = useState(30);
@@ -55,17 +55,23 @@ export function ConfirmSwitch({ token, id, title, run, onClose }: { token: strin
               : "You haven't taught any waiting screens, so it plays from the start."}
           </p>
         )}
-        <label className="panel-row hint">
-          Switch in
-          <select value={delay} onChange={(e) => setDelay(Number(e.target.value))}>
-            {DELAYS.map(([seconds, name]) => (
-              <option key={seconds} value={seconds}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="hint">Viewers see a notice and a countdown before it changes.</p>
+        {onAir ? (
+          <>
+            <label className="panel-row hint">
+              Switch in
+              <select value={delay} onChange={(e) => setDelay(Number(e.target.value))}>
+                {DELAYS.map(([seconds, name]) => (
+                  <option key={seconds} value={seconds}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="hint">Viewers see a notice and a countdown before it changes.</p>
+          </>
+        ) : (
+          <p className="hint">The channel is off air, so this will be first when you go live.</p>
+        )}
         <div className="actions">
           <button
             className="btn primary"

@@ -4,6 +4,8 @@
 
 ### What's New
 
+- **Opening countdown.** After Go Live the channel shows a "Starting soon" card with a countdown (30 seconds unless you change it) before the first rerun.
+- **The channel waits for Go Live.** Nothing plays until you press it on the Channel tab, which also starts your platforms. Preview is for checking first, and stopping keeps your place.
 - **More than one channel.** Verify each channel you own with its own code; importing and downloading cover all of them.
 - **Play now asks first.** The video is scanned for your waiting screens, you see what will be skipped, and viewers get a notice and a countdown before the change. New downloads are scanned automatically.
 - **Preview.** Watch what the channel is showing, or any downloaded video with its graphics and skips, inside the app. It's silent until clicked and changes nothing on air.

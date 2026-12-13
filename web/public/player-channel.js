@@ -158,6 +158,12 @@
     if (!latest) return;
     const now = Date.now();
 
+    // The opening countdown ticks down on its own card.
+    if (cardUp && card && card.tag === 'startingSoon' && latest.opening) {
+      const seconds = Math.max(0, Math.ceil((latest.opening.at - now) / 1000));
+      $('cardSub').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    }
+
     if (strapUntil && now >= strapUntil) { strapUntil = 0; strapFree = now + STRAP_GAP_MS; }
     if (!strapUntil && now >= strapFree && notices.length && !Look.busy()) {
       $('strapText').textContent = notices.shift();
@@ -247,7 +253,8 @@
       if (!state.videoId) {
         if (videoId) unload();
         videoId = null; seq = state.seq; playing = false;
-        if (state.hold && state.hold.kind === 'live') showCard('liveWord', state.hold.title, '');
+        if (state.opening) showCard('startingSoon', state.channelName, '');
+        else if (state.hold && state.hold.kind === 'live') showCard('liveWord', state.hold.title, '');
         else if (state.hold) showCard('liveShortly', state.hold.title, 'Stay with us');
         else showCard('standBy', 'Programmes will continue shortly');
         return;

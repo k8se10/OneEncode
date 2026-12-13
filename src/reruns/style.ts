@@ -71,6 +71,7 @@ export const FIELDS: Field[] = [
   toggle("Timing", "endingPromo", "Say what's next as a video ends"),
   toggle("Timing", "calmNights", "Calmer between midnight and 6"),
 
+  text("startingSoon", "Starting soon"),
   text("comingUp", "Coming up"),
   text("continuing", "Continuing"),
   text("now", "Now"),
@@ -95,7 +96,7 @@ const BASE: Style = {
   backdrop: "stripes", density: 1, artwork: true,
   bugCorner: "tr", bugSize: 1, bugOpacity: 0.85, bugSpin: true,
   barSeconds: 12, noticeSeconds: 14, cardSeconds: 5, endingPromo: true, calmNights: true,
-  comingUp: "Coming up", continuing: "Continuing", now: "Now", next: "Next", repeat: "Repeat", notice: "Schedule change", liveIn: "Live in", switchIn: "Next up in", liveShortly: "Live shortly", liveWord: "Live", standBy: "Stand by",
+  startingSoon: "Starting soon", comingUp: "Coming up", continuing: "Continuing", now: "Now", next: "Next", repeat: "Repeat", notice: "Schedule change", liveIn: "Live in", switchIn: "Next up in", liveShortly: "Live shortly", liveWord: "Live", standBy: "Stand by",
 };
 
 const palette = (deep: string, deep2: string, primary: string, accent: string, accent2: string, dim: string, paper: string): Style => ({ deep, deep2, primary, accent, accent2, dim, paper });
