@@ -8,6 +8,7 @@ export interface RerunItem {
   fileQuality?: string;
   genre?: string;
   label?: Label;
+  skips?: Array<{ from: number; to: number; kind: ScreenKind }>;
 }
 
 export interface Airing {
@@ -31,6 +32,12 @@ export interface SlotDraft {
 }
 
 export type Label = "repeat" | "music" | "none";
+export type ScreenKind = "starting" | "brb" | "ending";
+export interface Suggestion {
+  from: number;
+  to: number;
+  picture: string;
+}
 
 export type StyleValue = string | number | boolean;
 
@@ -46,6 +53,8 @@ export interface StyleField {
 }
 
 export interface RerunStatus {
+  screens: Array<{ id: string; kind: ScreenKind; picture: string }>;
+  scanning: string | null;
   label: Label;
   look: { theme: string; overrides: Record<string, StyleValue> };
   lookOptions: {
@@ -143,6 +152,31 @@ export const setLabel = async (token: string, id: string, label: string): Promis
 export const setGenre = async (token: string, id: string, genre: string): Promise<void> => {
   await request(token, `/items/${encodeURIComponent(id)}/genre`, { genre });
 };
+
+export const screensPost = async (token: string, path: string, body?: unknown): Promise<void> => {
+  await request(token, path, body ?? {});
+};
+
+async function getFrom(token: string, path: string): Promise<Response> {
+  const res = await fetch(`/api/reruns${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `request failed: ${res.status}`);
+  return res;
+}
+
+export const fetchFrame = async (token: string, id: string, at: number): Promise<Blob> =>
+  (await getFrom(token, `/items/${encodeURIComponent(id)}/frame?at=${at}`)).blob();
+
+export const suggestScreens = async (token: string, id: string): Promise<Suggestion[]> =>
+  ((await (await getFrom(token, `/items/${encodeURIComponent(id)}/suggestions`)).json()) as { suggestions: Suggestion[] }).suggestions;
+
+export async function uploadScreen(token: string, file: File, kind: ScreenKind): Promise<void> {
+  const res = await fetch(`/api/reruns/screens/upload?kind=${kind}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": file.type || "image/png" },
+    body: file,
+  });
+  if (!res.ok) throw new Error("That picture couldn't be used. Try a PNG or JPG under 8 MB.");
+}
 
 export const removeLogo = async (token: string): Promise<void> => {
   await request(token, "/logo/remove");

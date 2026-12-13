@@ -6,6 +6,8 @@ import { GENRES, genreFromTitle } from "./genre.js";
 import { isLabel, labelFor, trackOf, type Label } from "./label.js";
 import { cleanOverrides, COLOUR_THEMES, FIELDS, GENRE_THEMES, resolveStyle, THEME_KEYS } from "./style.js";
 import { createDownloads } from "../downloads/downloads.js";
+import { createScreens } from "../screens/screens.js";
+import { SCREEN_KINDS, type ScreenKind } from "../screens/match.js";
 import { FRAME_RATES, HEIGHTS, type Quality } from "../downloads/ytdlp.js";
 import { createRerunStore, type LibraryItem } from "./store.js";
 import { TERMS, TERMS_VERSION } from "./terms.js";
@@ -53,6 +55,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   const store = createRerunStore(dataFile);
   const engine = createEngine(store);
   const downloads = createDownloads(store);
+  const screens = createScreens(store);
   /** Nothing plays, is scheduled or can be changed until the current risk notice is accepted. */
   const accepted = () => store.data.acceptedTerms?.version === TERMS_VERSION;
   const ticker = setInterval(() => {
@@ -102,6 +105,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     res.json({
       ...state,
       ...presented(state.videoId, state.title),
+      skips: (state.videoId ? store.get(state.videoId)?.skips : undefined) ?? [],
       next: state.next && { ...state.next, ...presented(state.next.videoId, state.next.title) },
       look: lookFor(state.videoId, state.hold?.title),
       logo: logo.current()?.version ?? null,
@@ -165,6 +169,8 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       },
       detected: Object.fromEntries(store.data.items.map((item) => [item.id, genreFromTitle(item.title)])),
       downloads: downloads.status(),
+      screens: store.data.screens.map(({ id, kind, picture }) => ({ id, kind, picture })),
+      scanning: screens.scanning(),
       queue: store.data.queue,
       items: store.data.items,
       overlayEveryMinutes: store.data.overlayEveryMinutes,
@@ -265,6 +271,37 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     attempt(res, () => downloads.enqueue(Array.isArray(ids) ? ids.map(String) : []));
   });
   control.post("/downloads/cancel", (_req, res) => attempt(res, () => downloads.cancel()));
+
+  const kindOf = (value: unknown): ScreenKind => {
+    if (!SCREEN_KINDS.includes(value as ScreenKind)) throw new Error("Unknown kind of screen.");
+    return value as ScreenKind;
+  };
+  control.get("/items/:id/frame", (req, res) => {
+    screens
+      .frame((req.params as { id: string }).id, Number(req.query.at) || 0)
+      .then((picture) => res.type("image/jpeg").send(picture))
+      .catch((err: Error) => res.status(400).json({ error: err.message }));
+  });
+  control.get("/items/:id/suggestions", (req, res) => void reply(res, async () => ({ suggestions: await screens.suggest((req.params as { id: string }).id) })));
+  control.post("/screens/mark", (req, res) =>
+    void reply(res, async () => {
+      await screens.mark(String(req.body?.id), Number(req.body?.at) || 0, kindOf(req.body?.kind));
+      return { ok: true };
+    }),
+  );
+  control.post("/screens/upload", express.raw({ type: "image/*", limit: "8mb" }), (req, res) =>
+    void reply(res, async () => {
+      await screens.upload(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), kindOf(req.query.kind));
+      return { ok: true };
+    }),
+  );
+  control.post("/screens/:id/remove", (req, res) => attempt(res, () => screens.remove((req.params as { id: string }).id)));
+  control.post("/items/:id/keep", (req, res) => {
+    const item = store.get((req.params as { id: string }).id);
+    if (item?.skips) item.skips = item.skips.filter((skip) => skip.from !== Number(req.body?.from));
+    store.save();
+    res.json({ ok: true });
+  });
 
   const actions = { skip: engine.skip, pause: engine.pause, resume: engine.resume, reshuffle: engine.reshuffle };
   for (const [name, action] of Object.entries(actions)) {

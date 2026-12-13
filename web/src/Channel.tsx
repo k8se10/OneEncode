@@ -3,6 +3,7 @@ import { acceptTerms, addReruns, downloadsPost, fetchReruns, rerunAction, rerunI
 import { LiveControls, Schedule } from "./Schedule";
 import { MyVideos } from "./MyVideos";
 import { Look } from "./Look";
+import { Screens } from "./Screens";
 
 export function useReruns(token: string) {
   const [reruns, setReruns] = useState<RerunStatus | null>(null);
@@ -169,6 +170,8 @@ export function Channel({ token }: { token: string }) {
       <Schedule token={token} reruns={reruns} run={run} />
 
       <MyVideos token={token} reruns={reruns} run={run} />
+
+      <Screens token={token} reruns={reruns} run={run} />
 
       <Look token={token} reruns={reruns} run={run} />
 

@@ -4,6 +4,7 @@
 
 ### What's New
 
+- **Skip your waiting screens.** For a downloaded stream, point out your "starting soon", break and ending screens (or upload the artwork, or let it suggest still stretches). The stream is scanned in seconds and the channel skips those parts.
 - **On-screen labels and a live overlay.** Tag reruns as Repeat, as Music (with artist and song captions) or not at all, per channel or per video. A transparent overlay for your own camera (`/player?overlay=1`) carries the logo and notices, and shows LIVE only while you are live.
 - **Genre themes and full control of the look.** Each video gets a theme that suits it, judged from its title (you can overrule it), with its own colours, lettering, shapes, motion, transition, moving backdrop and wording. There are also more colour themes, and every setting of a theme can be changed: colours, fonts, shapes, animation, backdrop, corner logo, timings and words.
 - **Themes, transitions and motion.** The channel has colour themes (including one taken from your logo), four transitions, each video's artwork on its title card, a "next" reminder as a video ends and calmer graphics overnight, with a preview in the app. The app itself has a new violet look with more movement.

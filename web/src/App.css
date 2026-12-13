@@ -323,3 +323,11 @@ body { background: radial-gradient(900px 420px at 12% -8%, rgba(124, 58, 237, 0.
 .slider { display: flex; align-items: center; gap: 8px; }
 .slider .readout { width: 34px; }
 .genre { font-size: 0.8rem; padding: 3px 6px; max-width: 170px; }
+
+.screen-frame img { width: 100%; height: 100%; object-fit: contain; }
+.screen-frame { max-width: 720px; }
+.scrub { width: 100%; max-width: 720px; padding: 0; }
+.screen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.screen-grid figure { margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; animation: rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.screen-grid img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; cursor: pointer; transition: transform 0.2s; }
+.screen-grid img:hover { transform: scale(1.04); }

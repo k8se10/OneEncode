@@ -201,10 +201,32 @@
     });
   };
 
+  /** The marked stretch covering this moment, if any. */
+  const skipAt = (seconds) => ((latest && latest.skips) || []).find((s) => seconds >= s.from - 1 && seconds < s.to - 2);
+  let jumpedTo = null;
+
   function load(state) {
     muted = true;
     player.mute();
-    player.loadVideoById({ videoId: state.videoId, startSeconds: state.startSeconds || 0 });
+    const start = state.startSeconds || 0;
+    const skip = skipAt(start);
+    jumpedTo = null;
+    player.loadVideoById({ videoId: state.videoId, startSeconds: skip ? skip.to : start });
+  }
+
+  /** Called each second of playback: get past a "starting soon" or break screen. */
+  function skipWaiting() {
+    if (cardUp) return;
+    const skip = skipAt(player.getCurrentTime());
+    if (!skip || jumpedTo === skip.to) return;
+    jumpedTo = skip.to;
+    if (player.getDuration() && skip.to >= player.getDuration() - 8) { post('ended', 0); return; }
+    showCard('continuing', nameOf(latest), artistOf(latest), videoId);
+    setTimeout(() => {
+      muted = true;
+      player.mute();
+      player.loadVideoById({ videoId: videoId, startSeconds: skip.to });
+    }, 900);
   }
 
   async function poll() {
@@ -291,6 +313,7 @@
       if (!ready || !player.getPlayerState || player.getPlayerState() !== 1) return;
       revealVideo(); // covers a video that carried on playing underneath a card
       post('progress', Math.floor(player.getCurrentTime()));
+      skipWaiting();
       const duration = Math.floor(player.getDuration() || 0);
       if (duration && durationSentFor !== videoId) { durationSentFor = videoId; post('duration', duration); }
     }, 1000);

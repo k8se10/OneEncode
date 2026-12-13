@@ -5,6 +5,8 @@ import type { Slot } from "./schedule.js";
 import type { Quality } from "../downloads/ytdlp.js";
 import type { Look } from "./style.js";
 import type { Label } from "./label.js";
+import type { Skip } from "../screens/match.js";
+import type { TaughtScreen } from "../screens/screens.js";
 
 export interface LibraryItem {
   id: string;
@@ -20,6 +22,8 @@ export interface LibraryItem {
   genre?: string;
   /** Overrules how the channel presents this video. */
   label?: Label;
+  /** Stretches showing a waiting screen. */
+  skips?: Skip[];
   /** A downloaded copy, and what it was saved as. */
   file?: string;
   fileQuality?: string;
@@ -60,6 +64,7 @@ export interface RerunData {
   quality: Quality;
   look: Look;
   label: Label;
+  screens: TaughtScreen[];
 }
 
 const MAX_HISTORY = 5000;
@@ -88,6 +93,7 @@ function empty(): RerunData {
     quality: { height: 0, fps: 0 },
     look: { theme: "genre", overrides: {} },
     label: "repeat",
+    screens: [],
   };
 }
 
