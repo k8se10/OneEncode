@@ -162,14 +162,11 @@ ONEENCODE_TWITCH_MAIN_URL: "rtmp://live.twitch.tv/app/YOUR_STREAM_KEY"
 
 Either way, **the change applies automatically within about a second** — config hot-reloads, no restart needed. Adding a leg on an already-running rendition doesn't touch anything else already streaming. See `docs/CONFIGURATION.md` for exactly what a given kind of edit does and doesn't restart.
 
-### The broadcast-arm safety gate
+### Going live
 
-This is important: **`rtmp-push` legs never start automatically, even if `enabled: true`.** On every orchestrator startup — and after any hot-reloaded edit to that leg, even if it was already live — they sit in a `staged` state until you take two deliberate actions in the dashboard:
+**Nothing reaches a real platform until you say so**, even with `enabled: true`. On every start, platforms show **Ready**. Press **Go Live** on the home screen, check the list of destinations in the confirmation, and confirm. **End broadcast** stops them all.
 
-1. Click **"Arm for broadcast"** (the banner at the top of the dashboard) — a global switch, off by default on every restart.
-2. Click **"Go Live"** on the specific leg you want to actually push.
-
-Nothing reaches a real platform until both are true. This exists specifically so a config with real, `enabled: true` platform legs can never accidentally start broadcasting the moment you launch the orchestrator — you always have to explicitly say "go" twice. Disarming broadcasting also immediately stops every currently-live `rtmp-push` leg, so it doubles as a kill switch. `local-file` legs are unaffected by any of this and always auto-start, since they have no external side effect.
+While a broadcast is on, platforms reconnect by themselves, including when OBS stops and starts again. Editing a platform's settings stops that platform until you start it again. Local recording isn't affected by any of this.
 
 ## What's next
 

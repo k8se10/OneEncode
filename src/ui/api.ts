@@ -3,6 +3,12 @@ import type { RunningPipeline } from "../pipeline.js";
 import type { LiveStateTracker } from "./liveState.js";
 import { redactObject } from "../logging/redact.js";
 
+/** MediaMTX's HLS player for the ingest path (see config/mediamtx.yml). Muted: it's for eyes, not ears. */
+function buildPreviewUrl(ingestUrl: string): string {
+  const { pathname } = new URL(ingestUrl);
+  return `http://127.0.0.1:8888${pathname}/?controls=false&muted=true&autoplay=true`;
+}
+
 /**
  * REST API for the local dashboard. V1 scope (documented, not silently
  * short of the original plan): live status/health monitoring and
@@ -57,6 +63,8 @@ export function createApiRouter(
       renditions,
       encode: { state: encodeState },
       problems: pipeline.problems(),
+      ingestUrl: pipeline.config.ingest.listenUrl,
+      previewUrl: buildPreviewUrl(pipeline.config.ingest.listenUrl),
       broadcastArmed: pipeline.isArmed(),
       usingDefaultConfig: options.usingDefaultConfig ?? false,
     });

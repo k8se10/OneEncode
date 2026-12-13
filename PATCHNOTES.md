@@ -4,6 +4,7 @@
 
 ### What's New
 
+- **Redesigned dashboard.** Home shows a live preview of what OBS is sending, one **Go Live** button with a confirmation, and a plain status card per platform. A Platforms tab adds a destination from just its stream key, with quality presets and a recommendation based on your upload speed. A setup guide walks new users through OBS and their first platform. The old controls and config editor are under **Advanced**.
 - **Disk protection.** The dashboard warns when space is low, and recording stops before the disk fills while live destinations carry on. Deleting old recordings is off unless you turn it on (`diskGuard` in the config).
 
 ### Fixed
