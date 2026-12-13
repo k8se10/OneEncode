@@ -5,7 +5,7 @@
 # OneEncode
 
 > [!NOTE]
-> **Beta, in active development.** The maintainer uses it for their own streams. Latest release: [v0.3.0](https://github.com/k8se10/OneEncode/releases/latest).
+> **Beta, in active development.** The maintainer uses it for their own streams. Latest release: [v0.3.1](https://github.com/k8se10/OneEncode/releases/latest).
 
 A Windows desktop app for streamers with two jobs: **multistreaming** from your own PC, and a **rerun channel** that keeps your past videos on air like a TV station while you're away.
 

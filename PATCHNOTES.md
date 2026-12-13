@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.3.1 — Beta (2026-12-13): nothing else to install
+
+**Summary:** Replaces v0.3.0, whose installer left out yt-dlp. Everything OneEncode needs is now inside; OBS is the only thing you install yourself.
+
 ### Fixed
 
 1. **Nothing else to install.** The installer now includes yt-dlp and ffprobe; downloads and channel verification failed on a PC without yt-dlp.
