@@ -9,15 +9,15 @@ import type { StatusResponse } from "./api";
 import { ConfirmSwitch, PendingSwitch } from "./Switch";
 import { Monitor, playerUrl } from "./Monitor";
 
-export function useReruns(token: string) {
+export function useReruns(token: string, upNext = 20) {
   const [reruns, setReruns] = useState<RerunStatus | null>(null);
   const refresh = useCallback(async () => {
     try {
-      setReruns(await fetchReruns(token));
+      setReruns(await fetchReruns(token, upNext));
     } catch {
       // The dashboard's own status poll already reports an unreachable server.
     }
-  }, [token]);
+  }, [token, upNext]);
   useEffect(() => {
     void refresh();
     const poll = setInterval(refresh, 2000);
@@ -41,7 +41,9 @@ const LABELS: Array<[Label, string]> = [
 ];
 
 export function Channel({ token, status }: { token: string; status: StatusResponse }) {
-  const { reruns, refresh } = useReruns(token);
+  /** How far ahead Up next lists; scrolling to its end asks for more. */
+  const [ahead, setAhead] = useState(20);
+  const { reruns, refresh } = useReruns(token, ahead);
   const [links, setLinks] = useState("");
   const [search, setSearch] = useState("");
   // A large channel has a thousand videos; drawing them all every couple of seconds crawls.
@@ -176,6 +178,14 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
               Reshuffle
             </button>
           </div>
+          <div
+            className="scroll-list"
+            onScroll={(e) => {
+              const list = e.currentTarget;
+              // Only once what was asked for has arrived, or one scroll would ask many times.
+              if (list.scrollTop + list.clientHeight >= list.scrollHeight - 80 && reruns.upNext.length >= ahead) setAhead(ahead + 20);
+            }}
+          >
           {reruns.upNext.map((pick, index) => (
             <div key={pick.id} className="panel-row">
               <span className="readout">{index + 1}</span>
@@ -194,6 +204,7 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
               </button>
             </div>
           ))}
+          </div>
         </section>
       )}
 

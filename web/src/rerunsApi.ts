@@ -110,7 +110,7 @@ async function request(token: string, path: string, body?: unknown): Promise<Res
   return res;
 }
 
-export const fetchReruns = async (token: string): Promise<RerunStatus> => (await request(token, "")).json();
+export const fetchReruns = async (token: string, upNext: number): Promise<RerunStatus> => (await getFrom(token, `?upNext=${upNext}`)).json();
 
 export const rerunAction = async (token: string, action: "skip" | "pause" | "resume" | "reshuffle"): Promise<void> => {
   await request(token, `/${action}`);

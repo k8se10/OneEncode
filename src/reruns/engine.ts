@@ -651,13 +651,14 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       if (switching?.id === id) switching = null;
       if (current?.id === id) advance();
     },
-    status() {
+    /** `wanted` is how far ahead to list; everything queued is always included. */
+    status(wanted = 20) {
       return {
         phase,
         current: current?.id ?? null,
         position,
         playerConnected: playerPresent(),
-        upNext: upNext(5),
+        upNext: upNext(Math.max(wanted, store.data.queue.length)),
         hold: store.data.hold,
         switching,
         opening: opening() ? startsAt : null,

@@ -195,9 +195,10 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   }
 
   const control = Router();
-  control.get("/", (_req, res) => {
+  control.get("/", (req, res) => {
+    const ahead = Math.round(Number(req.query.upNext));
     res.json({
-      ...engine.status(),
+      ...engine.status(ahead >= 1 ? Math.min(ahead, 1000) : undefined),
       terms: { ...TERMS, version: TERMS_VERSION, accepted: accepted() },
       owners: store.data.owners,
       ownerCode: store.data.ownerCode,
