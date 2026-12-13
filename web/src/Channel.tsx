@@ -45,6 +45,8 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
   const { reruns, refresh } = useReruns(token);
   const [links, setLinks] = useState("");
   const [search, setSearch] = useState("");
+  // A large channel has a thousand videos; drawing them all every couple of seconds crawls.
+  const [shown, setShown] = useState(40);
   const [notice, setNotice] = useState<string | null>(null);
   /** null is closed; "" follows the channel; otherwise a video's id. */
   const [preview, setPreview] = useState<string | null>(null);
@@ -73,7 +75,10 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
       setLinks("");
     });
 
-  const matches = reruns.items.filter((item) => item.title.toLowerCase().includes(search.toLowerCase()));
+  const matches = reruns.items
+    .filter((item) => item.title.toLowerCase().includes(search.toLowerCase()))
+    // What can actually play comes first.
+    .sort((a, b) => Number(!!b.file) - Number(!!a.file));
 
   return (
     <div className="stack">
@@ -245,8 +250,8 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
           </button>
           {notice && <span className="hint">{notice}</span>}
         </div>
-        {reruns.items.length > 8 && <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" />}
-        {matches.map((item) => (
+        {reruns.items.length > 8 && <input value={search} onChange={(e) => (setSearch(e.target.value), setShown(40))} placeholder="Search" />}
+        {matches.slice(0, shown).map((item) => (
           <div key={item.id} className="panel-row">
             <img className="thumb small" src={thumbnail(item.id)} alt="" loading="lazy" />
             <div className="card-body">
@@ -317,6 +322,11 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
             </button>
           </div>
         ))}
+        {matches.length > shown && (
+          <button className="btn" onClick={() => setShown(shown + 100)}>
+            Show more ({matches.length - shown} left)
+          </button>
+        )}
       </section>
     </div>
   );
