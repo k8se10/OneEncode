@@ -105,16 +105,10 @@ function App() {
   const [showConnectedFlash, setShowConnectedFlash] = useState(false);
   const wasWaitingRef = useRef(false);
 
-  // The combined encode process is "waiting for connection" whenever it's
-  // starting/restarting and has never yet produced a real stats sample for
-  // any rendition or leg — the exact race the dashboard used to be
-  // completely unreachable during (startPipeline no longer blocks on this,
-  // see src/pipeline.ts). Once real stats show up, flash a brief
-  // "Connected" confirmation instead of just silently disappearing.
-  const waitingForConnection = useMemo(() => {
-    const everSeen = renditions.some((r) => r.stats !== null) || legs.some((l) => l.stats !== null);
-    return !everSeen && (encode.state === "starting" || encode.state === "restarting");
-  }, [encode.state, renditions, legs]);
+  // The backend reports "waiting" whenever nothing is publishing from OBS, both
+  // before the first connection and after OBS stops. Once frames flow again,
+  // flash a brief "Connected" confirmation instead of just silently vanishing.
+  const waitingForConnection = encode.state === "waiting" || encode.state === "starting";
 
   useEffect(() => {
     if (waitingForConnection) {

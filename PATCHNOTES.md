@@ -1,5 +1,20 @@
 # PATCHNOTES
 
+## Unreleased
+
+### Fixed
+
+- **Waiting for OBS no longer times out.** Starting OneEncode before OBS used to exhaust the restart limit within a couple of minutes and mark the encode failed for good. It now waits indefinitely and shows `waiting`.
+- **Destinations pause and resume when OBS drops**, instead of crash-looping into a permanent failure.
+- **A platform or internet outage no longer stops a destination for good.** It keeps retrying with backoff and shows `problem` until it reconnects.
+- **Restarting the encode from the dashboard brings destinations with it.** If the first encode had failed, destinations were never created, even after a successful restart.
+- **A config reload no longer hangs while OBS is closed** (it waited for video before applying the rest of the change).
+- **Force-stopping a hung `ffmpeg` kills its whole process tree**, so a shim (such as Chocolatey's) can't leave the real process running.
+
+### Behaviour change
+
+- While broadcasting is armed, a destination you have taken live **goes live again by itself** when OBS starts streaming again. Stopping OBS no longer ends the broadcast; use **Disarm** for that.
+
 ## v0.2.1
 
 **Fixed a real crash-on-connect bug found on the actual streaming PC (2026-08-16), not synthetic-source-tested.** The combined decode/rendition process crashed every time OBS actually connected, permanently failing after 5 restarts and cascading into every downstream leg failing too. Root cause, confirmed from real ffmpeg stderr: NVDEC/CUVID has a hard internal cap of 32 decode surfaces; ffmpeg's default auto-threading picked 13 decode threads on this machine's CPU, which pushed the requested surface pool to 34 — over the cap — so `cuvidCreateDecoder` failed with `CUDA_ERROR_INVALID_VALUE`, cascading through a filter-graph failure into the whole process dying. ffmpeg's own stderr explicitly suggested lowering the thread count. Fixed by capping decode threads to `-threads 4` on the CUDA/NVDEC input path (`src/legs/argvBuilder.ts`) — hardware NVDEC decode barely benefits from more CPU threads anyway, since the actual decode work runs on the GPU. Software-decode path is untouched (no surface limit there, and it benefits from more threads). Two regression tests added locking in the argv shape. **Live-verified on the affected streaming PC** — confirmed fixed against a real OBS connect, the crash that motivated this fix does not reproduce with `-threads 4` in place.

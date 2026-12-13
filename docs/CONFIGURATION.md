@@ -256,10 +256,10 @@ restartPolicy:
   doesn't set its own `encoderPreference` explicitly. (In practice, always
   set `encoderPreference` per-rendition — the dashboard always does.)
 - **`restartPolicy`** — applies uniformly to every leg and to the combined
-  encode process. `maxRestartsPerHour` is a rolling-hour cap past which a
-  leg is marked permanently failed and surfaced loudly rather than looping
-  forever; backoff is exponential between `backoffInitialMs` and
-  `backoffMaxMs`.
+  encode process. Nothing is ever given up on: backoff is exponential between
+  `backoffInitialMs` and `backoffMaxMs`, and `maxRestartsPerHour` is the point
+  at which a leg is shown as **problem** while it keeps retrying. Waiting for
+  OBS is not a restart and never counts.
 
 ## Encoder selection and the NVENC session ceiling
 

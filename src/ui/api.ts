@@ -25,10 +25,12 @@ export function createApiRouter(
 
     const legs = pipeline.config.legs.map((leg) => {
       const supervisor = pipeline.legSupervisorsById.get(leg.id);
+      const state = supervisor?.getState() ?? "unknown";
       return {
         ...redactObject(leg),
-        state: supervisor?.getState() ?? "unknown",
-        stats: snapshot.get(leg.id) ?? null,
+        state,
+        // Old numbers next to a waiting/stopped leg would read as "still fine".
+        stats: state === "running" ? (snapshot.get(leg.id) ?? null) : null,
       };
     });
 
@@ -46,7 +48,7 @@ export function createApiRouter(
       return {
         ...rendition, // renditions never contain secrets — resolution/fps/bitrate/codec only
         state: encodeState,
-        stats: legForRendition ? (snapshot.get(legForRendition.id) ?? null) : null,
+        stats: legForRendition && encodeState === "running" ? (snapshot.get(legForRendition.id) ?? null) : null,
       };
     });
 

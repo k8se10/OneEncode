@@ -1,6 +1,7 @@
 import type { RootConfig } from "../config/schema.js";
 import { buildCombinedRelayAndRenditionsArgv, type RenditionEncodeTarget } from "../legs/argvBuilder.js";
 import { superviseLeg, type LegSupervisor } from "../health/monitor.js";
+import type { SourceGate } from "../health/sourceGate.js";
 
 export type CombinedEncodeController = LegSupervisor;
 
@@ -28,6 +29,11 @@ export function buildCombinedEncodeArgv(config: RootConfig, renditionTargets: Re
   );
 }
 
+/** ffmpeg's own wording when nothing is publishing to the ingest path. */
+export function isIngestMissing(stderrTail: string[], ingestUrl: string): boolean {
+  return stderrTail.some((line) => line.includes(`Error opening input file ${ingestUrl}`));
+}
+
 /**
  * Spawns the single combined decode+encode process: pulls the real
  * ingest, decodes it exactly once, and produces the relay's own mezzanine
@@ -53,12 +59,21 @@ export function buildCombinedEncodeArgv(config: RootConfig, renditionTargets: Re
  * flaky platform shouldn't affect encoding, are unaffected — they remain
  * fully independent processes.
  */
-export function startCombinedRelay(config: RootConfig, renditionTargets: RenditionEncodeTarget[]): CombinedEncodeController {
+export function startCombinedRelay(
+  config: RootConfig,
+  renditionTargets: RenditionEncodeTarget[],
+  sourceGate?: SourceGate,
+): CombinedEncodeController {
   const argv = buildCombinedEncodeArgv(config, renditionTargets);
   return superviseLeg({
     legId: "relay",
     encoderLabel: config.relay.encoder,
     buildArgv: () => argv,
     restartPolicy: config.restartPolicy,
+    // OBS not streaming yet is normal: wait for it indefinitely. ffmpeg exits
+    // at once in that case, and the hang detector only starts after frames.
+    startupWatchdogMs: null,
+    isSourceMissing: (stderrTail) => isIngestMissing(stderrTail, config.ingest.listenUrl),
+    onLiveChange: (live) => sourceGate?.set(live),
   });
 }

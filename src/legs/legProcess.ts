@@ -12,6 +12,15 @@ export interface LegProcessHandle {
   exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
   /** Call before intentionally stopping this process, so its leg_exit log entry correctly records wasExpected: true instead of looking like a crash. */
   markExpectedExit(): void;
+  /** The last few non-stats stderr lines, complete once `exited` has resolved. */
+  stderrTail(): string[];
+}
+
+export interface SpawnLegOptions {
+  /** Don't log this start — used while repeatedly looking for a source that isn't there. */
+  quietStart?: boolean;
+  /** When a quiet attempt's stderr matches, its exit isn't logged either. Anything else still is. */
+  quietExit?: (stderrTail: string[]) => boolean;
 }
 
 /**
@@ -29,6 +38,7 @@ export function spawnLegProcess(
   argv: string[],
   encoderLabel: string,
   onStats?: (sample: ReturnType<typeof parseFfmpegStatsLine>) => void,
+  options: SpawnLegOptions = {},
 ): LegProcessHandle {
   // stdin stays a pipe (not "ignore") so stopLegProcess() can send ffmpeg's
   // own "q" quit key for a graceful shutdown that flushes output files
@@ -38,7 +48,9 @@ export function spawnLegProcess(
   const startedAt = Date.now();
   let expectedExit = false;
 
-  logEvent({ event: "leg_start", legId, argv, encoder: encoderLabel, pid: child.pid ?? -1 });
+  if (!options.quietStart) {
+    logEvent({ event: "leg_start", legId, argv, encoder: encoderLabel, pid: child.pid ?? -1 });
+  }
 
   // Non-stats stderr lines (errors, warnings) are otherwise silently
   // dropped, which makes an early failure (e.g. the source isn't publishing
@@ -66,6 +78,10 @@ export function spawnLegProcess(
       speed: sample.speed ?? 0,
     });
   });
+
+  // Writing "q" to a process that has just died raises an async EPIPE, which
+  // would otherwise be an uncaught exception.
+  child.stdin?.on("error", () => {});
 
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
     let settled = false;
@@ -97,8 +113,17 @@ export function spawnLegProcess(
       settleOnce(null, null);
     });
 
-    child.on("exit", (code, signal) => {
+    // "close" rather than "exit": it fires only once stderr has been fully
+    // read, so the tail used to classify the failure is complete.
+    let reported = false;
+    const onEnd = (code: number | null, signal: NodeJS.Signals | null) => {
+      if (reported || settled) return;
+      reported = true;
       rl.close();
+      if (options.quietStart && options.quietExit?.(stderrTail)) {
+        settleOnce(code, signal);
+        return;
+      }
       logEvent({
         event: "leg_exit",
         legId,
@@ -112,7 +137,10 @@ export function spawnLegProcess(
         console.error(`[oneencode] leg "${legId}" exited with code ${code} — last stderr lines:\n${redactedTail.join("\n")}`);
       }
       settleOnce(code, signal);
-    });
+    };
+    child.on("close", onEnd);
+    // Never hang a supervisor on a pipe some other process is still holding open.
+    child.on("exit", (code, signal) => setTimeout(() => onEnd(code, signal), 2000).unref());
   });
 
   return {
@@ -120,10 +148,23 @@ export function spawnLegProcess(
     process: child,
     startedAt,
     exited,
+    stderrTail: () => [...stderrTail],
     markExpectedExit: () => {
       expectedExit = true;
     },
   };
+}
+
+/**
+ * On Windows `ffmpeg` on PATH is often a shim (e.g. Chocolatey's) that runs the
+ * real binary as a child, so killing only the spawned PID orphans it.
+ */
+function killTree(child: ChildProcess): void {
+  if (process.platform === "win32" && child.pid) {
+    spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+  } else {
+    child.kill();
+  }
 }
 
 /**
@@ -154,7 +195,7 @@ export function stopLegProcess(handle: LegProcessHandle, timeoutMs = 5000): Prom
 
     setTimeout(() => {
       if (settled) return;
-      handle.process.kill();
+      killTree(handle.process);
       finish();
     }, timeoutMs);
   });

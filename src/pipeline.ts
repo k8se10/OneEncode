@@ -2,10 +2,11 @@ import type { RootConfig } from "./config/schema.js";
 import type { ResolvedDestinations } from "./config/load.js";
 import { planReconciliation } from "./config/reconcile.js";
 import { startRelayServer, stopRelayServer, type RelayServerHandle } from "./ingest/relayServer.js";
-import { startCombinedRelay, buildCombinedEncodeArgv, type CombinedEncodeController } from "./ingest/decodeRelay.js";
+import { startCombinedRelay, type CombinedEncodeController } from "./ingest/decodeRelay.js";
 import { buildCopyArgv, type RenditionEncodeTarget } from "./legs/argvBuilder.js";
 import { superviseLeg, type LegSupervisor } from "./health/monitor.js";
 import { createBroadcastArmState } from "./health/broadcastArm.js";
+import { createSourceGate, type SourceGate } from "./health/sourceGate.js";
 import { groupLegsByRendition, buildRenditionUrl } from "./rendition/group.js";
 import { resolveOutputPath } from "./destinations/localFileDestination.js";
 import { resolveRtmpDestination } from "./destinations/rtmpDestination.js";
@@ -18,8 +19,8 @@ interface Managed {
   id: string;
   /** "rtmp-push" legs are gated behind the broadcast arm switch (see below); "relay" and "local-file" are not. */
   type: "relay" | "rtmp-push" | "local-file";
-  encoderLabel: string;
-  buildArgv: () => string[];
+  /** Spawns a fresh supervisor for this leg/process (manual restart, go-live). */
+  start: () => LegSupervisor;
   supervisor: LegSupervisor;
 }
 
@@ -148,6 +149,7 @@ function createLegManaged(
   renditionUrl: string,
   destinations: ResolvedDestinations,
   restartPolicy: RootConfig["restartPolicy"],
+  sourceGate: SourceGate,
 ): Managed {
   const buildArgv = () => {
     const output =
@@ -156,11 +158,18 @@ function createLegManaged(
         : ({ kind: "rtmp", url: resolveRtmpDestination(leg, destinations) } as const);
     return buildCopyArgv(renditionUrl, output);
   };
-  const supervisor =
-    leg.type === "rtmp-push"
-      ? stagedSupervisor(leg.id)
-      : superviseLeg({ legId: leg.id, encoderLabel: "copy", buildArgv, restartPolicy });
-  return { id: leg.id, type: leg.type, encoderLabel: "copy", buildArgv, supervisor };
+  const start = () =>
+    superviseLeg({
+      legId: leg.id,
+      encoderLabel: "copy",
+      buildArgv,
+      restartPolicy,
+      sourceGate,
+      // The rendition path can lag the combined encode's first frame by a moment.
+      isSourceMissing: (stderrTail) => stderrTail.some((line) => line.includes(`Error opening input file ${renditionUrl}`)),
+    });
+  const supervisor = leg.type === "rtmp-push" ? stagedSupervisor(leg.id) : start();
+  return { id: leg.id, type: leg.type, start, supervisor };
 }
 
 /**
@@ -192,7 +201,9 @@ export async function startPipeline(config: RootConfig, destinations: ResolvedDe
   let renditionTargets = computeRenditionTargets(config);
 
   console.log(`[oneencode] starting combined decode/relay/rendition-encode process (pulling ${config.ingest.listenUrl})...`);
-  let combinedEncode = startCombinedRelay(config, renditionTargets);
+  const sourceGate = createSourceGate();
+  const startRelay = () => startCombinedRelay(config, renditionTargets, sourceGate);
+  let combinedEncode = startRelay();
 
   const broadcastArm = createBroadcastArmState();
   let legIds: string[] = [];
@@ -200,56 +211,36 @@ export async function startPipeline(config: RootConfig, destinations: ResolvedDe
   managedById.set("relay", {
     id: "relay",
     type: "relay",
-    encoderLabel: config.relay.encoder,
-    buildArgv: () => buildCombinedEncodeArgv(config, renditionTargets),
+    start: startRelay,
     supervisor: combinedEncode,
   });
 
-  // Legs deliberately do NOT start immediately (real regression found and
-  // fixed 2026-08-15, live-tested: starting every leg in parallel with the
-  // combined process's own connection attempt meant N+1 processes all
-  // hammering MediaMTX with retries at once, which made even the combined
-  // process's own read of a real, live source fail repeatedly until the
-  // restart cap was exhausted -- confirmed by manually running the exact
-  // same combined-process argv in isolation, which connected instantly).
-  // startPipeline() itself still returns immediately below though (that
-  // part of the original "more graceful startup" request stands) --
-  // legIds/managedById start with just "relay", so the dashboard is
-  // reachable and shows the waiting-for-connection state right away; legs
-  // are populated into the SAME live managedById/legIds (read via getters
-  // on the returned object) once combinedEncode.ready actually resolves,
-  // in the background, without blocking this function's return.
-  void (async () => {
-    await combinedEncode.ready;
-    console.log(`[oneencode] combined encode is producing frames — starting destination legs`);
-
-    const legsByRendition = groupLegsByRendition(config.legs);
-    let stagedBroadcastLegCount = 0;
-    for (const [renditionId, legsForRendition] of legsByRendition) {
-      const renditionUrl = buildRenditionUrl(config.relay.url, renditionId);
-      for (const leg of legsForRendition) {
-        // rtmp-push legs are a real broadcast to a real external platform —
-        // they do NOT auto-start here even if enabled:true. They stay staged
-        // until a manual "go live" (restartManaged) action, which itself
-        // requires the broadcast arm switch to be on. local-file legs have no
-        // external side effect, so they auto-start as before. See
-        // createLegManaged.
-        if (leg.type === "rtmp-push") stagedBroadcastLegCount++;
-        managedById.set(leg.id, createLegManaged(leg, renditionUrl, destinations, config.restartPolicy));
-        legIds.push(leg.id);
-      }
+  // Legs are all created up front, but each one waits on the source gate
+  // before spawning. Starting N+1 processes that all hammer MediaMTX at once
+  // made even the combined process fail to read a live source (found live,
+  // 2026-08-15), so nothing pulls from the relay until frames are flowing.
+  let stagedBroadcastLegCount = 0;
+  for (const [renditionId, legsForRendition] of groupLegsByRendition(config.legs)) {
+    const renditionUrl = buildRenditionUrl(config.relay.url, renditionId);
+    for (const leg of legsForRendition) {
+      // rtmp-push legs are a real broadcast to a real external platform —
+      // they do NOT auto-start here even if enabled:true. They stay staged
+      // until a manual "go live" (restartManaged) action, which itself
+      // requires the broadcast arm switch to be on. local-file legs have no
+      // external side effect, so they auto-start. See createLegManaged.
+      if (leg.type === "rtmp-push") stagedBroadcastLegCount++;
+      managedById.set(leg.id, createLegManaged(leg, renditionUrl, destinations, config.restartPolicy, sourceGate));
+      legIds.push(leg.id);
     }
+  }
 
-    if (stagedBroadcastLegCount > 0) {
-      console.log(
-        `[oneencode] ${stagedBroadcastLegCount} rtmp-push leg(s) staged but NOT started — broadcast is disarmed. ` +
-          `Arm via the dashboard/API, then restart/go-live each leg to actually start pushing.`,
-      );
-    }
-    console.log(`[oneencode] ${renditionTargets.length} rendition(s) inside the combined encode, ${legIds.length} leg(s) starting.`);
-  })();
-
-  console.log(`[oneencode] combined encode starting — dashboard is available now, will show "waiting for connection" until the source connects`);
+  if (stagedBroadcastLegCount > 0) {
+    console.log(
+      `[oneencode] ${stagedBroadcastLegCount} rtmp-push leg(s) staged but NOT started — broadcast is disarmed. ` +
+        `Arm via the dashboard/API, then restart/go-live each leg to actually start pushing.`,
+    );
+  }
+  console.log(`[oneencode] ${renditionTargets.length} rendition(s) inside the combined encode, ${legIds.length} leg(s) configured. Waiting for video.`);
 
   function asMap(ids: string[]): Map<string, LegSupervisor> {
     return new Map(ids.map((id) => [id, managedById.get(id)!.supervisor]));
@@ -288,12 +279,8 @@ export async function startPipeline(config: RootConfig, destinations: ResolvedDe
         );
       }
       await managed.supervisor.stop();
-      const fresh = superviseLeg({
-        legId: managed.id,
-        encoderLabel: managed.encoderLabel,
-        buildArgv: managed.buildArgv,
-        restartPolicy: config.restartPolicy,
-      });
+      const fresh = managed.start();
+      if (managed.type === "relay") combinedEncode = fresh;
       managedById.set(id, { ...managed, supervisor: fresh });
     },
     stopAll: async () => {
@@ -361,19 +348,17 @@ export async function startPipeline(config: RootConfig, destinations: ResolvedDe
         return { restartedCombinedProcess: false, legsAdded: [], legsRemoved: [], legsRestarted: [], noChanges: true };
       }
 
+      // Updated before anything is rebuilt: the relay's start() reads it.
+      config = newConfig;
+
       if (plan.restartCombinedProcess) {
         console.log(`[oneencode] config reload: restarting combined encode process (${plan.restartCombinedReason})`);
         await managedById.get("relay")!.supervisor.stop();
         renditionTargets = computeRenditionTargets(newConfig);
-        combinedEncode = startCombinedRelay(newConfig, renditionTargets);
-        await combinedEncode.ready;
-        managedById.set("relay", {
-          id: "relay",
-          type: "relay",
-          encoderLabel: newConfig.relay.encoder,
-          buildArgv: () => buildCombinedEncodeArgv(newConfig, renditionTargets),
-          supervisor: combinedEncode,
-        });
+        // Deliberately not awaiting frames: with OBS closed that would hang the
+        // reload forever. Legs wait on the source gate instead.
+        combinedEncode = startRelay();
+        managedById.set("relay", { id: "relay", type: "relay", start: startRelay, supervisor: combinedEncode });
       }
 
       for (const id of plan.legsToRemove) {
@@ -386,7 +371,7 @@ export async function startPipeline(config: RootConfig, destinations: ResolvedDe
       for (const leg of plan.legsToAdd) {
         console.log(`[oneencode] config reload: adding leg "${leg.id}"${leg.type === "rtmp-push" ? " (staged — arm + go live to start pushing)" : ""}`);
         const renditionUrl = buildRenditionUrl(newConfig.relay.url, leg.renditionId);
-        managedById.set(leg.id, createLegManaged(leg, renditionUrl, newDestinations, newConfig.restartPolicy));
+        managedById.set(leg.id, createLegManaged(leg, renditionUrl, newDestinations, newConfig.restartPolicy, sourceGate));
         legIds.push(leg.id);
       }
 
@@ -399,10 +384,9 @@ export async function startPipeline(config: RootConfig, destinations: ResolvedDe
         console.log(`[oneencode] config reload: rebuilding leg "${leg.id}"${leg.type === "rtmp-push" ? " (staged — arm + go live to resume pushing)" : ""}`);
         await managedById.get(leg.id)!.supervisor.stop();
         const renditionUrl = buildRenditionUrl(newConfig.relay.url, leg.renditionId);
-        managedById.set(leg.id, createLegManaged(leg, renditionUrl, newDestinations, newConfig.restartPolicy));
+        managedById.set(leg.id, createLegManaged(leg, renditionUrl, newDestinations, newConfig.restartPolicy, sourceGate));
       }
 
-      config = newConfig;
       destinations = newDestinations;
       return {
         restartedCombinedProcess: plan.restartCombinedProcess,

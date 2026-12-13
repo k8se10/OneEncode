@@ -24,7 +24,7 @@ export type LogEvent =
       spawnError?: string;
     }
   | { event: "leg_restart"; legId: string; attemptNumber: number; backoffMs: number; reason: string }
-  | { event: "leg_failed_permanent"; legId: string; totalRestarts: number; lastExitCode: number | null }
+  | { event: "leg_unstable"; legId: string; restartsLastHour: number }
   | { event: "encoder_fallback"; legId: string; requestedEncoder: string; actualEncoder: string; reason: string }
   | { event: "config_validation_error"; message: string };
 
@@ -44,7 +44,7 @@ export function logEvent(entry: LogEvent): void {
   const today = new Date().toISOString().slice(0, 10);
   appendRotatingLog(`oneencode-${today}`, ".jsonl", line);
 
-  const isLoud = entry.event === "leg_failed_permanent" || entry.event === "config_validation_error";
+  const isLoud = entry.event === "leg_unstable" || entry.event === "config_validation_error";
   if (isLoud) {
     console.error(`[oneencode] ${JSON.stringify(record)}`);
   } else {

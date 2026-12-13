@@ -202,6 +202,7 @@ code {
 }
 
 .badge-starting,
+.badge-waiting,
 .badge-restarting {
   background: rgba(224, 160, 48, 0.15);
   color: var(--warn);
@@ -212,7 +213,7 @@ code {
   color: var(--stopped);
 }
 
-.badge-failed {
+.badge-problem {
   background: rgba(248, 81, 73, 0.15);
   color: var(--failed);
 }
