@@ -3,7 +3,7 @@ import path from "node:path";
 import express, { Router, type Request, type Response, type NextFunction } from "express";
 import { createEngine, type PlayerEvent, type SlotInput } from "./engine.js";
 import { createLogoStore, MAX_LOGO_BYTES } from "./logo.js";
-import { GENRES, genreFromTitle } from "./genre.js";
+import { CATEGORIES, GENRES, genreFromTitle } from "./genre.js";
 import { isLabel, labelFor, trackOf, type Label } from "./label.js";
 import { cleanOverrides, COLOUR_THEMES, FIELDS, GENRE_THEMES, resolveStyle, THEME_KEYS } from "./style.js";
 import { createDownloads } from "../downloads/downloads.js";
@@ -196,6 +196,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       downloadFolder: store.data.downloadFolder,
       quality: store.data.quality,
       label: store.data.label,
+      leftOut: store.data.leftOut,
       openingSeconds: store.data.openingSeconds,
       look: { theme: store.data.look.theme, overrides: cleanOverrides(store.data.look.overrides) },
       lookOptions: {
@@ -353,6 +354,12 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   });
   control.post("/air/stop", (_req, res) => attempt(res, () => engine.goOffAir()));
 
+  control.post("/rotation", (req, res) => {
+    const asked: unknown = req.body?.leftOut;
+    const leftOut = Array.isArray(asked) ? CATEGORIES.filter((category) => asked.includes(category)) : [];
+    attempt(res, () => engine.leaveOut(leftOut));
+  });
+
   const actions = { skip: engine.skip, pause: engine.pause, resume: engine.resume, reshuffle: engine.reshuffle };
   for (const [name, action] of Object.entries(actions)) {
     control.post(`/${name}`, (_req, res) => {
@@ -404,6 +411,8 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   const itemActions: Record<string, (id: string) => void> = {
     play: (id) => void engine.playNow(id),
     queue: engine.enqueue,
+    bench: engine.bench,
+    restore: engine.restore,
     unqueue: engine.dequeue,
     flag: (id) => {
       store.flag(id, "flagged by you");

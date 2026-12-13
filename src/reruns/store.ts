@@ -22,6 +22,8 @@ export interface LibraryItem {
   genre?: string;
   /** Overrules how the channel presents this video. */
   label?: Label;
+  /** Removed from rotation by the streamer: never picked again until put back. */
+  benched?: boolean;
   /** Stretches showing a waiting screen. */
   skips?: Skip[];
   /** A downloaded copy, and what it was saved as. */
@@ -66,6 +68,8 @@ export interface RerunData {
   label: Label;
   /** Seconds of countdown before the first video after Go Live. */
   openingSeconds: number;
+  /** Broad kinds the channel isn't to pick for itself. */
+  leftOut: string[];
   screens: TaughtScreen[];
 }
 
@@ -96,6 +100,7 @@ function empty(): RerunData {
     look: { theme: "genre", overrides: {} },
     label: "repeat",
     openingSeconds: 30,
+    leftOut: [],
     screens: [],
   };
 }

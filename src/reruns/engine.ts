@@ -1,4 +1,5 @@
 import { airTime, occurrences, type Occurrence, type Slot } from "./schedule.js";
+import { categoryOf, genreFromTitle } from "./genre.js";
 import { pickMany, systemClock, type PickerClock, type SmartPick } from "./picker.js";
 import type { LibraryItem, RerunStore } from "./store.js";
 
@@ -123,6 +124,9 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
   const canPlay = (item: LibraryItem | undefined) => !!item && item.status === "ok" && available(item);
   const playable = (id: string) => canPlay(store.get(id));
   const playableItems = () => store.data.items.filter(canPlay);
+  /** Whether the channel may choose it by itself. Queuing or Play now still work on anything. */
+  const inRotation = (item: LibraryItem) => canPlay(item) && !item.benched && !store.data.leftOut.includes(categoryOf(item.genre ?? genreFromTitle(item.title)));
+  const rotation = () => store.data.items.filter(inRotation);
   const playerPresent = () => clock.now() - lastPoll <= PLAYER_GONE_MS;
 
   function begin(item: LibraryItem, from: number, record: boolean): void {
@@ -261,7 +265,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       if (first) next = store.get(first.id);
     }
     // With a single playable video it repeats; with none the channel idles.
-    next ??= playableItems()[0];
+    next ??= rotation()[0] ?? playableItems()[0];
     if (next) begin(next, 0, true);
     else stop();
   }
@@ -270,11 +274,11 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
   function upNext(count: number): SmartPick[] {
     const queued = store.data.queue.filter(playable).map((id) => ({ id, reason: "queued by you" }));
     const busy = [...store.data.queue, ...(current ? [current.id] : [])];
-    upcoming = upcoming.filter((pick) => playable(pick.id) && !busy.includes(pick.id));
+    upcoming = upcoming.filter((pick) => playable(pick.id) && inRotation(store.get(pick.id)!) && !busy.includes(pick.id));
     const need = count - queued.length - upcoming.length;
     if (need > 0) {
       const taken = [...busy, ...upcoming.map((pick) => pick.id)];
-      upcoming.push(...pickMany(playableItems(), store.data.history, need, taken, clock));
+      upcoming.push(...pickMany(rotation(), store.data.history, need, taken, clock));
     }
     return [...queued, ...upcoming].slice(0, count);
   }
@@ -549,6 +553,32 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       if (!switching) return;
       switching = null;
       announce("The change of programme is off");
+    },
+    /** Take a video out of rotation until it's put back. */
+    bench(id: string): void {
+      const item = store.get(id);
+      if (!item) return;
+      item.benched = true;
+      store.data.queue = store.data.queue.filter((queued) => queued !== id);
+      upcoming = upcoming.filter((pick) => pick.id !== id);
+      if (switching?.id === id) switching = null;
+      store.save();
+    },
+    restore(id: string): void {
+      const item = store.get(id);
+      if (!item) return;
+      delete item.benched;
+      store.save();
+    },
+    /** Which broad kinds not to pick. Anything of those kinds already queued is dropped. */
+    leaveOut(categories: string[]): void {
+      store.data.leftOut = categories;
+      store.data.queue = store.data.queue.filter((id) => {
+        const item = store.get(id);
+        return !!item && !categories.includes(categoryOf(item.genre ?? genreFromTitle(item.title)));
+      });
+      upcoming = [];
+      store.save();
     },
     skip(): void {
       if (onAir && !opening() && !store.data.hold) advance();

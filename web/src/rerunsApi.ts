@@ -8,6 +8,7 @@ export interface RerunItem {
   fileQuality?: string;
   genre?: string;
   label?: Label;
+  benched?: boolean;
   skips?: Array<{ from: number; to: number; kind: ScreenKind }>;
 }
 
@@ -54,6 +55,7 @@ export interface StyleField {
 
 export interface RerunStatus {
   onAir: boolean;
+  leftOut: string[];
   openingSeconds: number;
   switching: { id: string; at: number } | null;
   screens: Array<{ id: string; kind: ScreenKind; picture: string }>;
@@ -114,7 +116,7 @@ export const rerunAction = async (token: string, action: "skip" | "pause" | "res
 export const rerunItemAction = async (
   token: string,
   id: string,
-  action: "play" | "queue" | "unqueue" | "unflag" | "remove",
+  action: "play" | "queue" | "unqueue" | "unflag" | "remove" | "bench" | "restore",
 ): Promise<void> => {
   await request(token, `/items/${encodeURIComponent(id)}/${action}`);
 };
@@ -199,6 +201,10 @@ export const cancelSwitch = async (token: string): Promise<void> => {
 
 export const channelAir = async (token: string, action: "start" | "stop", openingSeconds?: number): Promise<void> => {
   await request(token, `/air/${action}`, { openingSeconds });
+};
+
+export const setLeftOut = async (token: string, leftOut: string[]): Promise<void> => {
+  await request(token, "/rotation", { leftOut });
 };
 
 export const removeLogo = async (token: string): Promise<void> => {

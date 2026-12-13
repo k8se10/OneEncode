@@ -23,6 +23,15 @@ export const GENRES = Object.keys(KEYWORDS);
 // Whole words only: "art" must not match "start".
 const patterns = GENRES.map((genre) => ({ genre, pattern: new RegExp(`(^|[^a-z0-9])(${KEYWORDS[genre]})($|[^a-z0-9])`, "i") }));
 
+export const CATEGORIES = ["games", "music", "talk"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+/** The broad kind, for leaving things out of rotation. A title that says nothing counts as games. */
+export function categoryOf(genre: string | null): Category {
+  if (genre === "music") return "music";
+  return genre === "chat" || genre === "tech" ? "talk" : "games";
+}
+
 /** The kind of stream a title suggests, or null when it doesn't say. */
 export function genreFromTitle(title: string): string | null {
   return patterns.find((candidate) => candidate.pattern.test(title))?.genre ?? null;

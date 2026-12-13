@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { addReruns, downloadsPost, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, setGenre, setLabel, type Label, type RerunStatus } from "./rerunsApi";
+import { addReruns, setLeftOut, downloadsPost, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, setGenre, setLabel, type Label, type RerunStatus } from "./rerunsApi";
 import { LiveControls, Schedule } from "./Schedule";
 import { MyVideos } from "./MyVideos";
 import { Look } from "./Look";
@@ -180,6 +180,28 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
 
       <Look token={token} reruns={reruns} run={run} />
 
+      <section className="panel panel-row">
+        <span className="hint">The channel picks from</span>
+        {[
+          ["games", "Games"],
+          ["music", "Music"],
+          ["talk", "Talk and tech"],
+        ].map(([key, name]) => {
+          const off = reruns.leftOut.includes(key);
+          return (
+            <button
+              key={key}
+              className={`choice compact ${off ? "" : "selected"}`}
+              aria-pressed={!off}
+              onClick={() => run(() => setLeftOut(token, off ? reruns.leftOut.filter((k) => k !== key) : [...reruns.leftOut, key]))}
+            >
+              {off ? "" : "✓ "}
+              {name}
+            </button>
+          );
+        })}
+      </section>
+
       {reruns.upNext.length > 0 && (
         <section className="panel stack">
           <div className="panel-row">
@@ -200,6 +222,9 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
                 onClick={() => run(() => rerunItemAction(token, pick.id, reruns.queue.includes(pick.id) ? "unqueue" : "queue"))}
               >
                 {reruns.queue.includes(pick.id) ? "Unqueue" : "Lock in"}
+              </button>
+              <button className="btn small danger" title="Take it out of rotation" onClick={() => run(() => rerunItemAction(token, pick.id, "bench"))}>
+                Remove
               </button>
             </div>
           ))}
@@ -230,8 +255,14 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
                 {item.status === "flagged" ? `skipped: ${item.flagReason}` : item.durationSeconds ? clockTime(item.durationSeconds) : ""}
                 {item.file ? ` · downloaded ${item.fileQuality ?? ""}` : " · not downloaded, so it won't play"}
                 {reruns.downloads.failed[item.id] && ` · ${reruns.downloads.failed[item.id]}`}
+                {item.benched && " · out of rotation"}
               </span>
             </div>
+            {item.benched && (
+              <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "restore"))}>
+                Put back
+              </button>
+            )}
             {item.status === "flagged" && (
               <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "unflag"))}>
                 Try again

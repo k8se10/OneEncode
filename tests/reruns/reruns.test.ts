@@ -126,6 +126,30 @@ describe("rerun engine", () => {
     expect(engine.snapshot()).toMatchObject({ videoId: ids[2], startSeconds: 87 });
   });
 
+  it("never comes back round to a removed video until it's put back", () => {
+    const { store, engine } = setup();
+    engine.snapshot();
+    const gone = engine.status().upNext[0].id;
+    engine.bench(gone);
+    engine.reshuffle();
+    for (let i = 0; i < 10; i++) {
+      expect(engine.status().upNext.map((pick) => pick.id)).not.toContain(gone);
+      engine.skip();
+      expect(engine.snapshot().videoId).not.toBe(gone);
+    }
+    engine.restore(gone);
+    expect(store.get(gone)?.benched).toBeUndefined();
+  });
+
+  it("leaves whole kinds out, and drops them from the queue", () => {
+    const { store, engine } = setup();
+    store.get(ids[1])!.title = "Music video night";
+    engine.enqueue(ids[1]);
+    engine.leaveOut(["music"]);
+    expect(store.data.queue).toEqual([]);
+    expect(engine.status().upNext.map((pick) => pick.id)).not.toContain(ids[1]);
+  });
+
   it("holds an opening countdown before the first video", () => {
     const { store } = setup();
     const engine = createEngine(store, { clock, startsOnAir: false });
