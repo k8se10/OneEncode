@@ -4,6 +4,7 @@
 
 ### What's New
 
+- **Download your own videos.** Prove a channel is yours by putting a one-off code in its description (no sign-in), then import its past live streams and download them at source quality or a chosen resolution and frame rate. Only that channel's videos can be downloaded. Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed. YouTube's terms do not allow this, so the risk notice asks you to accept it again.
 - **Risk notice for the rerun channel.** The channel draws over YouTube's embedded player, which YouTube's terms do not allow. Before it will run you have to read and accept a notice that this can put your accounts at risk and that you take on that responsibility.
 - **Channel schedule and on-screen graphics.** Book reruns and live shows into weekly or one-off slots. Live takes priority: a rerun on air is split and finishes afterwards, and viewers see a notice whenever the schedule changes. The player has animated TV-style graphics, with your own logo if you add one. Each video starts muted behind the title card for a few seconds while YouTube's opening controls clear.
 - **Desktop app.** OneEncode now opens in its own window with a tray icon instead of a console and a browser tab. Closing the window keeps your streams running; quitting while live asks first. It installs with `OneEncode-Setup.exe`, which replaces the old `oneencode.exe` folder, and offers to copy settings from an older folder (the original is not changed). New installs record to `Videos\OneEncode`.

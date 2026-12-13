@@ -1,6 +1,8 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { Slot } from "./schedule.js";
+import type { Quality } from "../downloads/ytdlp.js";
 
 export interface LibraryItem {
   id: string;
@@ -12,6 +14,9 @@ export interface LibraryItem {
   status: "ok" | "flagged";
   flagReason: string;
   addedAt: string;
+  /** A downloaded copy, and what it was saved as. */
+  file?: string;
+  fileQuality?: string;
 }
 
 export interface PlayRecord {
@@ -42,6 +47,11 @@ export interface RerunData {
   delayed: string[];
   /** The streamer's acceptance of the channel's risk notice; see terms.ts. */
   acceptedTerms: { version: number; at: string } | null;
+  /** The streamer's proven channel; downloads are limited to it. */
+  owner: { channelId: string; url: string; name: string } | null;
+  ownerCode: string | null;
+  downloadFolder: string;
+  quality: Quality;
 }
 
 const MAX_HISTORY = 5000;
@@ -64,6 +74,10 @@ function empty(): RerunData {
     interrupted: null,
     delayed: [],
     acceptedTerms: null,
+    owner: null,
+    ownerCode: null,
+    downloadFolder: path.join(os.homedir(), "Videos", "OneEncode", "streams"),
+    quality: { height: 0, fps: 0 },
   };
 }
 

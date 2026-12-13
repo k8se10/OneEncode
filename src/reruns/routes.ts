@@ -2,6 +2,8 @@ import path from "node:path";
 import express, { Router, type Request, type Response, type NextFunction } from "express";
 import { createEngine, type PlayerEvent, type SlotInput } from "./engine.js";
 import { createLogoStore, MAX_LOGO_BYTES } from "./logo.js";
+import { createDownloads } from "../downloads/downloads.js";
+import { FRAME_RATES, HEIGHTS, type Quality } from "../downloads/ytdlp.js";
 import { createRerunStore } from "./store.js";
 import { TERMS, TERMS_VERSION } from "./terms.js";
 import { fetchTitle, parseVideoIds } from "./youtube.js";
@@ -47,6 +49,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   const logo = createLogoStore(path.resolve(process.cwd(), "state"));
   const store = createRerunStore(dataFile);
   const engine = createEngine(store);
+  const downloads = createDownloads(store);
   /** Nothing plays, is scheduled or can be changed until the current risk notice is accepted. */
   const accepted = () => store.data.acceptedTerms?.version === TERMS_VERSION;
   const ticker = setInterval(() => {
@@ -101,6 +104,11 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     res.json({
       ...engine.status(),
       terms: { ...TERMS, version: TERMS_VERSION, accepted: accepted() },
+      owner: store.data.owner,
+      ownerCode: store.data.ownerCode,
+      downloadFolder: store.data.downloadFolder,
+      quality: store.data.quality,
+      downloads: downloads.status(),
       queue: store.data.queue,
       items: store.data.items,
       overlayEveryMinutes: store.data.overlayEveryMinutes,
@@ -166,6 +174,38 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   control.post("/live/start", (_req, res) => attempt(res, () => engine.goLive()));
   control.post("/live/end", (_req, res) => attempt(res, () => engine.endLive()));
 
+  /** Like attempt(), for work that goes off to YouTube first. */
+  const reply = async (res: Response, work: () => Promise<object>) => {
+    try {
+      res.json(await work());
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  };
+  control.post("/owner/code", (_req, res) => attempt(res, () => void downloads.ownerCode()));
+  control.post("/owner/verify", (req, res) =>
+    void reply(res, async () => {
+      await downloads.verify(String(req.body?.channel ?? ""));
+      return { ok: true };
+    }),
+  );
+  control.post("/owner/forget", (_req, res) => attempt(res, () => downloads.forget()));
+  control.post("/import", (_req, res) => void reply(res, async () => ({ added: await downloads.importStreams() })));
+  control.post("/downloads/options", (req, res) => {
+    const { folder, height, fps } = (req.body ?? {}) as Record<string, unknown>;
+    const wanted = height === undefined && fps === undefined ? undefined : ({ height, fps } as Quality);
+    if (wanted && !(HEIGHTS.includes(wanted.height) && FRAME_RATES.includes(wanted.fps))) {
+      res.status(400).json({ error: "Unknown quality." });
+      return;
+    }
+    attempt(res, () => downloads.setOptions(typeof folder === "string" ? folder : undefined, wanted));
+  });
+  control.post("/downloads/start", (req, res) => {
+    const ids: unknown = req.body?.ids;
+    attempt(res, () => downloads.enqueue(Array.isArray(ids) ? ids.map(String) : []));
+  });
+  control.post("/downloads/cancel", (_req, res) => attempt(res, () => downloads.cancel()));
+
   const actions = { skip: engine.skip, pause: engine.pause, resume: engine.resume, reshuffle: engine.reshuffle };
   for (const [name, action] of Object.entries(actions)) {
     control.post(`/${name}`, (_req, res) => {
@@ -204,7 +244,10 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     });
   }
 
-  return { store, engine, player, control, close: () => clearInterval(ticker) };
+  return { store, engine, player, control, close: () => {
+    clearInterval(ticker);
+    downloads.cancel();
+  } };
 }
 
 export type Reruns = ReturnType<typeof startReruns>;

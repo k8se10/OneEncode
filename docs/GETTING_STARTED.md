@@ -184,3 +184,13 @@ Play your past streams while you are away.
 3. The channel starts as soon as OBS shows the source. Stream from OBS as usual.
 
 Videos whose owner disallows embedding are skipped and marked in the library. The player only works on the same PC as OneEncode for now.
+
+### Downloading your own streams
+
+Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed and on your PATH; keep it up to date, as YouTube changes often.
+
+1. On the **Channel** tab, press **Get a code**, add it to your YouTube channel description, then verify your channel. You never sign in.
+2. **Import my past streams** fills the library.
+3. Choose a quality, frame rate and folder, then **Download**. A 30 fps setting converts 60 fps streams after downloading.
+
+Only the verified channel's public and unlisted videos can be downloaded. Downloaded files are kept for you; the channel still plays through YouTube.

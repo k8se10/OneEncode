@@ -4,6 +4,8 @@ export interface RerunItem {
   durationSeconds: number;
   status: "ok" | "flagged";
   flagReason: string;
+  file?: string;
+  fileQuality?: string;
 }
 
 export interface Airing {
@@ -27,6 +29,15 @@ export interface SlotDraft {
 }
 
 export interface RerunStatus {
+  owner: { channelId: string; url: string; name: string } | null;
+  ownerCode: string | null;
+  downloadFolder: string;
+  quality: { height: number; fps: number };
+  downloads: {
+    job: { id: string; title: string; stage: "checking" | "downloading" | "converting"; percent: number; detail: string } | null;
+    waiting: string[];
+    failed: Record<string, string>;
+  };
   terms: { version: number; accepted: boolean; title: string; points: string[]; agreement: string };
   phase: "idle" | "loading" | "playing" | "paused";
   current: string | null;
@@ -96,6 +107,9 @@ export const liveAction = async (token: string, action: "start" | "end"): Promis
 export const acceptTerms = async (token: string, version: number): Promise<void> => {
   await request(token, "/accept", { version });
 };
+
+export const downloadsPost = async (token: string, path: string, body?: unknown): Promise<{ added?: number }> =>
+  (await request(token, path, body ?? {})).json();
 
 export const removeLogo = async (token: string): Promise<void> => {
   await request(token, "/logo/remove");

@@ -54,6 +54,9 @@ input, select { font: inherit; color: var(--text); background: var(--bg); border
 .slot { padding-left: 8px; border-left: 3px solid var(--border); }
 .slot.live { border-left-color: #ff453a; }
 .stack.tight { gap: 6px; }
+.bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #3b82f6; }
+.wide-input { flex: 1; min-width: 240px; }
 .logo-preview { height: 56px; max-width: 160px; object-fit: contain; }
 textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 8px 10px; resize: vertical; }
 .hint { color: var(--muted); font-size: 0.85rem; }

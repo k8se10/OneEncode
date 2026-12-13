@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { acceptTerms, addReruns, fetchReruns, removeLogo, rerunAction, rerunItemAction, saveRerunSettings, uploadLogo, type RerunStatus } from "./rerunsApi";
+import { acceptTerms, addReruns, downloadsPost, fetchReruns, removeLogo, rerunAction, rerunItemAction, saveRerunSettings, uploadLogo, type RerunStatus } from "./rerunsApi";
 import { LiveControls, Schedule } from "./Schedule";
+import { MyVideos } from "./MyVideos";
 
 export function useReruns(token: string) {
   const [reruns, setReruns] = useState<RerunStatus | null>(null);
@@ -146,6 +147,8 @@ export function Channel({ token }: { token: string }) {
 
       <Schedule token={token} reruns={reruns} run={run} />
 
+      <MyVideos token={token} reruns={reruns} run={run} />
+
       <section className="panel stack">
         <h2>On-screen look</h2>
         <label className="panel-row hint">
@@ -239,11 +242,22 @@ export function Channel({ token }: { token: string }) {
               <span>{item.title}</span>
               <span className={item.status === "flagged" ? "readout error" : "readout"}>
                 {item.status === "flagged" ? `skipped: ${item.flagReason}` : item.durationSeconds ? clockTime(item.durationSeconds) : ""}
+                {item.fileQuality && ` · downloaded ${item.fileQuality}`}
+                {reruns.downloads.failed[item.id] && ` · ${reruns.downloads.failed[item.id]}`}
               </span>
             </div>
             {item.status === "flagged" && (
               <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "unflag"))}>
                 Try again
+              </button>
+            )}
+            {reruns.owner && !item.file && (
+              <button
+                className="btn small"
+                disabled={reruns.downloads.job?.id === item.id || reruns.downloads.waiting.includes(item.id)}
+                onClick={() => run(() => downloadsPost(token, "/downloads/start", { ids: [item.id] }))}
+              >
+                Download
               </button>
             )}
             <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "play"))}>
