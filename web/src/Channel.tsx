@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { acceptTerms, addReruns, downloadsPost, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, type RerunStatus } from "./rerunsApi";
+import { acceptTerms, addReruns, downloadsPost, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, setGenre, type RerunStatus } from "./rerunsApi";
 import { LiveControls, Schedule } from "./Schedule";
 import { MyVideos } from "./MyVideos";
 import { Look } from "./Look";
@@ -209,6 +209,23 @@ export function Channel({ token }: { token: string }) {
                 Try again
               </button>
             )}
+            <select
+              className="genre"
+              title="Which theme this video gets"
+              value={item.genre ?? ""}
+              onChange={(e) => run(() => setGenre(token, item.id, e.target.value))}
+            >
+              <option value="">
+                {reruns.lookOptions.themes.find((theme) => theme.key === reruns.detected[item.id])?.name ?? "No genre"} (auto)
+              </option>
+              {reruns.lookOptions.themes
+                .filter((theme) => theme.kind === "genre")
+                .map((theme) => (
+                  <option key={theme.key} value={theme.key}>
+                    {theme.name}
+                  </option>
+                ))}
+            </select>
             {reruns.owner && !item.file && (
               <button
                 className="btn small"

@@ -6,6 +6,7 @@ export interface RerunItem {
   flagReason: string;
   file?: string;
   fileQuality?: string;
+  genre?: string;
 }
 
 export interface Airing {
@@ -28,8 +29,27 @@ export interface SlotDraft {
   minutes: number;
 }
 
+export type StyleValue = string | number | boolean;
+
+export interface StyleField {
+  key: string;
+  group: string;
+  label: string;
+  type: "select" | "range" | "colour" | "text" | "toggle";
+  options?: Array<[string, string]>;
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
 export interface RerunStatus {
-  look: { theme: string; transition: string };
+  look: { theme: string; overrides: Record<string, StyleValue> };
+  lookOptions: {
+    fields: StyleField[];
+    current: Record<string, StyleValue>;
+    themes: Array<{ key: string; name: string; kind: "colour" | "genre"; swatch: Record<string, StyleValue> }>;
+  };
+  detected: Record<string, string | null>;
   owner: { channelId: string; url: string; name: string } | null;
   ownerCode: string | null;
   downloadFolder: string;
@@ -88,7 +108,7 @@ export const addReruns = async (token: string, text: string): Promise<{ added: n
 
 export const saveRerunSettings = async (
   token: string,
-  settings: { overlayEveryMinutes?: number; channelName?: string; channelBug?: boolean; theme?: string; transition?: string },
+  settings: { overlayEveryMinutes?: number; channelName?: string; channelBug?: boolean; theme?: string; overrides?: Record<string, StyleValue> },
 ): Promise<void> => {
   await request(token, "/settings", settings);
 };
@@ -111,6 +131,10 @@ export const acceptTerms = async (token: string, version: number): Promise<void>
 
 export const downloadsPost = async (token: string, path: string, body?: unknown): Promise<{ added?: number }> =>
   (await request(token, path, body ?? {})).json();
+
+export const setGenre = async (token: string, id: string, genre: string): Promise<void> => {
+  await request(token, `/items/${encodeURIComponent(id)}/genre`, { genre });
+};
 
 export const removeLogo = async (token: string): Promise<void> => {
   await request(token, "/logo/remove");

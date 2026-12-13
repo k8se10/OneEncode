@@ -2,10 +2,11 @@ import path from "node:path";
 import express, { Router, type Request, type Response, type NextFunction } from "express";
 import { createEngine, type PlayerEvent, type SlotInput } from "./engine.js";
 import { createLogoStore, MAX_LOGO_BYTES } from "./logo.js";
-import { THEMES, TRANSITIONS } from "./look.js";
+import { GENRES, genreFromTitle } from "./genre.js";
+import { cleanOverrides, COLOUR_THEMES, FIELDS, GENRE_THEMES, resolveStyle, THEME_KEYS } from "./style.js";
 import { createDownloads } from "../downloads/downloads.js";
 import { FRAME_RATES, HEIGHTS, type Quality } from "../downloads/ytdlp.js";
-import { createRerunStore } from "./store.js";
+import { createRerunStore, type LibraryItem } from "./store.js";
 import { TERMS, TERMS_VERSION } from "./terms.js";
 import { fetchTitle, parseVideoIds } from "./youtube.js";
 
@@ -58,21 +59,39 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   }, 1000);
   ticker.unref();
 
+  const genreOf = (item: LibraryItem | undefined) => (item ? (item.genre ?? genreFromTitle(item.title)) : null);
+  const themeName = (genre: string | null) => (genre ? GENRE_THEMES[genre].name : "");
+  /** The style for a video, or for a live show known only by its name. */
+  const lookFor = (videoId: string | null, liveTitle = "") =>
+    resolveStyle(store.data.look, videoId ? genreOf(store.get(videoId)) : genreFromTitle(liveTitle));
+
   const player = Router();
   player.use(localPlayerOnly);
   /** What the app's preview needs; reading it starts nothing. */
   player.get("/look", (_req, res) => {
     const { channelName, channelBug, look, items } = store.data;
-    res.json({ channelName, channelBug, ...look, logo: logo.current()?.version ?? null, sample: items[0]?.id ?? null, sampleTitle: items[0]?.title ?? null });
+    const sample = items[0];
+    // Matching by genre: show the kinds in the library, or a spread of them.
+    const own = [...new Set(items.flatMap((item) => genreOf(item) ?? []))];
+    const kinds = look.theme === "genre" ? (own.length > 1 ? own : ["sports", "horror", "retro", "chat"]) : [null];
+    res.json({
+      channelName,
+      channelBug,
+      looks: kinds.map((genre) => ({ ...resolveStyle(look, genre), name: themeName(genre) || "Repeat" })),
+      logo: logo.current()?.version ?? null,
+      sample: sample?.id ?? null,
+      sampleTitle: sample?.title ?? null,
+    });
   });
   player.get("/state", (_req, res) => {
     if (!accepted()) {
       // A plain stand-by card, without starting anything.
       const { channelName, channelBug } = store.data;
-      res.json({ seq: 0, videoId: null, channelName, channelBug, overlayEveryMinutes: 0, hold: null, countdown: null, notices: [], logo: null });
+      res.json({ seq: 0, videoId: null, channelName, channelBug, look: resolveStyle(store.data.look, null), overlayEveryMinutes: 0, hold: null, countdown: null, notices: [], logo: null });
       return;
     }
-    res.json({ ...engine.snapshot(), ...store.data.look, logo: logo.current()?.version ?? null });
+    const state = engine.snapshot();
+    res.json({ ...state, look: lookFor(state.videoId, state.hold?.title), logo: logo.current()?.version ?? null });
   });
   player.get("/logo", (_req, res) => {
     const current = logo.current();
@@ -114,7 +133,16 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       ownerCode: store.data.ownerCode,
       downloadFolder: store.data.downloadFolder,
       quality: store.data.quality,
-      look: store.data.look,
+      look: { theme: store.data.look.theme, overrides: cleanOverrides(store.data.look.overrides) },
+      lookOptions: {
+        fields: FIELDS,
+        current: resolveStyle(store.data.look, null).style,
+        themes: [
+          ...Object.entries(COLOUR_THEMES).map(([key, theme]) => ({ key, name: theme.name, kind: "colour", swatch: resolveStyle({ theme: key, overrides: {} }, null).style })),
+          ...Object.entries(GENRE_THEMES).map(([key, theme]) => ({ key, name: theme.name, kind: "genre", swatch: resolveStyle({ theme: key, overrides: {} }, null).style })),
+        ],
+      },
+      detected: Object.fromEntries(store.data.items.map((item) => [item.id, genreFromTitle(item.title)])),
       downloads: downloads.status(),
       queue: store.data.queue,
       items: store.data.items,
@@ -152,9 +180,10 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     res.json({ added, found: ids.length });
   });
   control.post("/settings", (req, res) => {
-    const { overlayEveryMinutes, channelName, channelBug, theme, transition } = (req.body ?? {}) as Record<string, unknown>;
-    if (typeof theme === "string" && THEMES.includes(theme)) store.data.look.theme = theme;
-    if (typeof transition === "string" && TRANSITIONS.includes(transition)) store.data.look.transition = transition;
+    const { overlayEveryMinutes, channelName, channelBug, theme, overrides } = (req.body ?? {}) as Record<string, unknown>;
+    // Choosing a theme starts from it cleanly.
+    if (typeof theme === "string" && THEME_KEYS.includes(theme)) store.data.look = { theme, overrides: {} };
+    if (overrides !== undefined) store.data.look.overrides = cleanOverrides(overrides);
     if (overlayEveryMinutes !== undefined) {
       const minutes = Number(overlayEveryMinutes);
       if (!Number.isFinite(minutes) || minutes < 0 || minutes > 240) {
@@ -222,6 +251,18 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       res.json({ ok: true });
     });
   }
+
+  control.post("/items/:id/genre", (req, res) => {
+    const item = store.get((req.params as { id: string }).id);
+    const genre: unknown = req.body?.genre;
+    if (!item) {
+      res.status(404).json({ error: "That video isn't in the library." });
+      return;
+    }
+    item.genre = typeof genre === "string" && GENRES.includes(genre) ? genre : undefined;
+    store.save();
+    res.json({ ok: true });
+  });
 
   const itemActions: Record<string, (id: string) => void> = {
     play: (id) => void engine.playNow(id),

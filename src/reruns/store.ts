@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Slot } from "./schedule.js";
 import type { Quality } from "../downloads/ytdlp.js";
+import type { Look } from "./style.js";
 
 export interface LibraryItem {
   id: string;
@@ -14,6 +15,8 @@ export interface LibraryItem {
   status: "ok" | "flagged";
   flagReason: string;
   addedAt: string;
+  /** Overrules the genre guessed from the title. */
+  genre?: string;
   /** A downloaded copy, and what it was saved as. */
   file?: string;
   fileQuality?: string;
@@ -52,7 +55,7 @@ export interface RerunData {
   ownerCode: string | null;
   downloadFolder: string;
   quality: Quality;
-  look: { theme: string; transition: string };
+  look: Look;
 }
 
 const MAX_HISTORY = 5000;
@@ -79,7 +82,7 @@ function empty(): RerunData {
     ownerCode: null,
     downloadFolder: path.join(os.homedir(), "Videos", "OneEncode", "streams"),
     quality: { height: 0, fps: 0 },
-    look: { theme: "auto", transition: "shuffle" },
+    look: { theme: "genre", overrides: {} },
   };
 }
 

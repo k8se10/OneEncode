@@ -313,3 +313,13 @@ body { background: radial-gradient(900px 420px at 12% -8%, rgba(124, 58, 237, 0.
 .alert { animation: rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.tune { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px 18px; padding: 12px; border: 1px solid var(--border); border-radius: 3px; animation: rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.tune label { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; }
+.tune label > span:first-child { flex: 1; color: var(--muted); }
+.tune label.own > span:first-child { color: var(--text); }
+.tune input[type="color"] { width: 46px; height: 30px; padding: 2px; }
+.tune input[type="text"] { width: 160px; }
+.slider { display: flex; align-items: center; gap: 8px; }
+.slider .readout { width: 34px; }
+.genre { font-size: 0.8rem; padding: 3px 6px; max-width: 170px; }
