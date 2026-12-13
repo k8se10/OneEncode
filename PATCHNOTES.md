@@ -4,6 +4,7 @@
 
 ### What's New
 
+- **The preview carries on.** When a video finishes in the preview it moves to the next one instead of waiting on the "coming up" card.
 - **Uploads are imported too**, not only past live streams. They play without a Repeat tag.
 - **Control what's in rotation.** Remove a video from Up next and it stays out until you put it back, or leave whole kinds out (games, music, talk and tech).
 - **Opening countdown.** After Go Live the channel shows a "Starting soon" card with a countdown (30 seconds unless you change it) before the first rerun.

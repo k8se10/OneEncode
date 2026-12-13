@@ -60,6 +60,14 @@ describe("downloaded files and the download notice", () => {
     const peek = (await (await fetch(`${base}/player-api/peek?video=${id}`)).json()) as { videoId: string };
     expect(peek.videoId).toBe(id);
     expect(reruns.store.data.history).toHaveLength(0);
+
+    // When one finishes, the preview gets the next, and the channel is left alone.
+    await post("/reruns/add", { text: "bbbbbbbbbbb" });
+    reruns.store.get("bbbbbbbbbbb")!.file = file;
+    const next = (await (await fetch(`${base}/player-api/peek?video=${id}&done=${id}`)).json()) as { videoId: string };
+    expect(next.videoId).toBe("bbbbbbbbbbb");
+    expect(reruns.store.data.history).toHaveLength(0);
+    reruns.store.remove("bbbbbbbbbbb");
     expect((await state()).videoId).toBe(id);
     const part = await fetch(`${base}/player-api/media/${id}`, { headers: { Range: "bytes=2-4" } });
     expect(part.status).toBe(206);

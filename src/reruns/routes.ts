@@ -118,18 +118,21 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   /** For the preview in the app: what's on, or one video, without starting or changing anything. */
   player.get("/peek", (req, res) => {
     const asked = typeof req.query.video === "string" ? req.query.video : "";
+    // What this preview has already played through: it moves on by itself, without touching the channel.
+    const done = new Set(typeof req.query.done === "string" ? req.query.done.split(",") : []);
     const status = engine.status();
-    const onAir = !asked && status.current ? status.current : null;
-    const upNext = status.upNext.map((pick) => pick.id);
-    const item = store.get(asked || onAir || upNext[0] || "");
-    const playable = item && onDisk(item) ? item : undefined;
-    const following = store.get((asked ? upNext : upNext.slice(onAir ? 0 : 1)).find((id) => id !== playable?.id) ?? "");
-    const position = onAir ? status.position : 0;
+    const onAir = status.current && !done.has(status.current) && (!asked || done.has(asked)) ? status.current : null;
+    const playableNow = (video: LibraryItem | undefined): video is LibraryItem => !!video && !done.has(video.id) && onDisk(video);
+    const picks = status.upNext.map((pick) => store.get(pick.id)).filter(playableNow);
+    const wanted = store.get(asked || onAir || "");
+    const playable = playableNow(wanted) ? wanted : (picks[0] ?? store.data.items.find(playableNow));
+    const following = picks.find((video) => video.id !== playable?.id) ?? store.data.items.find((video) => video.id !== playable?.id && playableNow(video));
+    const position = onAir && playable?.id === onAir ? status.position : 0;
     const startedAt = Date.now() - position * 1000;
     const { channelName, channelBug, overlayEveryMinutes } = store.data;
     res.json({
       videoId: playable?.id ?? null,
-      follows: !!onAir,
+      follows: !!onAir && playable?.id === onAir,
       startSeconds: position,
       title: playable?.title ?? "",
       publishedText: playable?.publishedText ?? "",

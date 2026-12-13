@@ -215,13 +215,21 @@
     player.load();
   }
 
+  const previewDone = [];
+  /** The channel moves on when the server hears a video finished; a preview reports nothing, so it moves itself on. */
+  function finished() {
+    if (!preview) { post('ended', 0); return; }
+    if (videoId) previewDone.push(videoId);
+    videoId = null;
+  }
+
   /** Called each second of playback: jump past a "starting soon" or break screen. */
   function skipWaiting() {
     if (cardUp) return;
     const skip = skipAt(player.currentTime);
     if (!skip || jumpedTo === skip.to) return;
     jumpedTo = skip.to;
-    if (player.duration && skip.to >= player.duration - 8) { post('ended', 0); return; }
+    if (player.duration && skip.to >= player.duration - 8) { finished(); return; }
     sting(() => { player.currentTime = skip.to; });
   }
 
@@ -233,23 +241,25 @@
     playing = false;
     const next = latest && latest.next;
     showCard('comingUp', next ? nameOf(next) : '', next ? artistOf(next) : '', next && next.videoId);
-    post('ended', 0);
+    finished();
   });
   player.addEventListener('error', () => {
     if (!player.getAttribute('src')) return;
     showCard('standBy', 'We’ll be right back');
-    post('error', player.error ? player.error.code : 0);
+    if (preview) finished(); else post('error', player.error ? player.error.code : 0);
   });
 
   async function poll() {
     try {
-      const res = await fetch(preview ? '/player-api/peek' + location.search : '/player-api/state', { signal: AbortSignal.timeout(4000) });
+      const res = await fetch(preview ? '/player-api/peek' + location.search + '&done=' + previewDone.slice(-60).join(',') : '/player-api/state', { signal: AbortSignal.timeout(4000) });
       const state = await res.json();
       latest = state;
       dress();
       for (const notice of state.notices) {
         if (!seenNotices.has(notice.id)) { seenNotices.add(notice.id); notices.push(notice.text); }
       }
+      // Everything has had a turn: start round again.
+      if (preview && !state.videoId && previewDone.length) { previewDone.length = 0; return; }
       if (!state.videoId) {
         if (videoId) unload();
         videoId = null; seq = state.seq; playing = false;
