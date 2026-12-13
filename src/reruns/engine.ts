@@ -1,3 +1,4 @@
+import { airTime, occurrences, type Occurrence, type Slot } from "./schedule.js";
 import { pickMany, systemClock, type PickerClock, type SmartPick } from "./picker.js";
 import type { LibraryItem, RerunStore } from "./store.js";
 
@@ -8,6 +9,10 @@ import type { LibraryItem, RerunStore } from "./store.js";
  * watchdog, resume after a restart. A video is only flagged when YouTube says it
  * can never play; anything else (such as the internet dropping overnight) just
  * skips it, so an outage can't empty the library.
+ *
+ * The schedule runs here too. Rerun slots start on time. Live always wins: a
+ * rerun on air is split and finished afterwards. Viewers are told of every
+ * change to what's scheduled.
  */
 export type Phase = "idle" | "loading" | "playing" | "paused";
 
@@ -20,8 +25,32 @@ export interface PlayerSnapshot {
   title: string;
   publishedText: string;
   overlayEveryMinutes: number;
-  next: { id: string; title: string } | null;
+  channelName: string;
+  channelBug: boolean;
+  /** When the programme on air started and ends, for the info bar; null if unknown. */
+  startedAt: number | null;
+  endsAt: number | null;
+  next: Programme | null;
+  /** Set while reruns are held for a live show. */
+  hold: { kind: "standby" | "live"; title: string } | null;
+  /** A live show starting within a few minutes. */
+  countdown: { title: string; at: number } | null;
+  notices: Notice[];
 }
+
+export interface Programme {
+  kind: "rerun" | "live";
+  videoId: string | null;
+  title: string;
+  at: number | null;
+}
+
+export interface Notice {
+  id: number;
+  text: string;
+}
+
+export type SlotInput = Pick<Slot, "kind" | "startsAt" | "weekly" | "videoId" | "title" | "minutes">;
 
 export type PlayerEvent = "playing" | "progress" | "duration" | "ended" | "error";
 
@@ -33,6 +62,13 @@ export interface EngineOptions {
 
 /** Without a poll for this long, no player is on screen: don't burn videos or retries. */
 const PLAYER_GONE_MS = 15_000;
+
+const COUNTDOWN_MS = 5 * 60_000;
+/** How long to wait for the streamer to confirm before carrying on with reruns. */
+const STANDBY_MS = 10 * 60_000;
+/** A change notice stays available this long for a player to show it. */
+const NOTICE_MS = 10 * 60_000;
+const DAY_MS = 86_400_000;
 
 /** YouTube error codes that will never succeed on a retry. */
 const PERMANENT_ERRORS: Record<number, string> = {
@@ -60,6 +96,13 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
   /** The history entry for what's on now, until it has actually played. */
   let unplayed: object | null = null;
   let upcoming: SmartPick[] = [];
+  let notices: Array<Notice & { at: number }> = [];
+  let noticeId = clock.now();
+
+  function announce(text: string): void {
+    notices.push({ id: ++noticeId, text, at: clock.now() });
+    console.log(`[oneencode] reruns: on-screen notice: ${text}`);
+  }
 
   const playable = (id: string) => store.get(id)?.status === "ok";
   const playerPresent = () => clock.now() - lastPoll <= PLAYER_GONE_MS;
@@ -91,7 +134,102 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     seq++;
   }
 
+  /** How long a slot is expected to run. */
+  function lengthMs(slot: Slot): number {
+    const known = slot.videoId ? store.get(slot.videoId)?.durationSeconds : 0;
+    return known ? known * 1000 : slot.minutes * 60_000;
+  }
+
+  const slotTitle = (slot: Slot) => (slot.kind === "live" ? slot.title : (store.get(slot.videoId ?? "")?.title ?? "Rerun"));
+  const airings = (from: number, to: number) => occurrences(store.data.slots, from, to, lengthMs);
+  const pending = (from: number, to: number) => airings(from, to).filter((o) => !store.data.aired.includes(o.key));
+
+  function markAired(o: Occurrence): void {
+    store.data.aired.push(o.key);
+    store.save();
+  }
+
+  /** Take the video off air for a live show, remembering where it got to. */
+  function split(): void {
+    if (!current) return;
+    store.data.interrupted = { id: current.id, position };
+    current = null;
+    store.data.currentId = null;
+    seq++;
+  }
+
+  function release(): void {
+    store.data.hold = null;
+    phase = "idle";
+    const resuming = store.data.delayed.length ? null : store.data.interrupted;
+    advance();
+    store.save();
+    const now = store.get(store.data.currentId ?? "");
+    if (now) announce(resuming?.id === now.id ? `${now.title} continues` : `Now showing: ${now.title}`);
+  }
+
+  function runSchedule(): void {
+    const now = clock.now();
+    const hold = store.data.hold;
+
+    for (const o of pending(now - DAY_MS, now + 1)) {
+      if (o.start > now) continue;
+      if (o.slot.kind === "live") {
+        // A live show long past (the app was closed) is simply gone.
+        if (now - o.start > STANDBY_MS) {
+          markAired(o);
+          continue;
+        }
+        markAired(o);
+        if (!store.data.hold) {
+          split();
+          store.data.hold = { kind: "standby", title: o.slot.title, since: now };
+          store.save();
+          announce(`Coming up live: ${o.slot.title}`);
+        }
+      } else if (store.data.hold) {
+        markAired(o);
+        if (o.slot.videoId && playable(o.slot.videoId)) {
+          store.data.delayed.push(o.slot.videoId);
+          announce(`${slotTitle(o.slot)} will follow the live show`);
+        }
+      } else if (now < o.end && o.slot.videoId && playable(o.slot.videoId)) {
+        // Without a player nothing has been on screen, so wait for one and join in progress then.
+        if (!playerPresent()) continue;
+        markAired(o);
+        const late = Math.floor((now - o.start) / 1000);
+        begin(store.get(o.slot.videoId)!, late > 30 ? late : 0, true);
+      }
+    }
+
+    if (hold?.kind === "standby" && now - hold.since > STANDBY_MS) {
+      announce(`${hold.title} has been postponed`);
+      release();
+    }
+  }
+
+  /** What the info bar says is on next. */
+  function nextProgramme(endsAt: number | null): Programme | null {
+    const now = clock.now();
+    const scheduled = pending(now, now + 7 * DAY_MS).find((o) => o.start > now);
+    if (scheduled && (scheduled.slot.kind === "live" || (endsAt !== null && scheduled.start <= endsAt + 60_000))) {
+      return { kind: scheduled.slot.kind, videoId: scheduled.slot.videoId, title: slotTitle(scheduled.slot), at: scheduled.start };
+    }
+    const id = store.data.delayed[0] ?? store.data.interrupted?.id ?? upNext(1)[0]?.id;
+    const item = id ? store.get(id) : undefined;
+    if (item) return { kind: "rerun", videoId: item.id, title: item.title, at: endsAt };
+    return scheduled ? { kind: scheduled.slot.kind, videoId: scheduled.slot.videoId, title: slotTitle(scheduled.slot), at: scheduled.start } : null;
+  }
+
   function advance(): void {
+    while (store.data.delayed.length) {
+      const id = store.data.delayed.shift()!;
+      if (playable(id)) return begin(store.get(id)!, 0, true);
+    }
+    const rest = store.data.interrupted;
+    store.data.interrupted = null;
+    if (rest && playable(rest.id)) return begin(store.get(rest.id)!, Math.max(0, rest.position - 3), false);
+
     let next: LibraryItem | undefined;
     while (!next && store.data.queue.length) {
       const id = store.data.queue.shift()!;
@@ -137,18 +275,117 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
 
   /** Puts something on once a player is there to show it, resuming where a restart left off. */
   function wake(): void {
-    if (current) return;
+    if (current || store.data.hold) return;
     const saved = store.data.currentId ? store.get(store.data.currentId) : undefined;
     if (saved && saved.status === "ok" && seq === 0) begin(saved, Math.max(0, store.data.resumeSeconds - 3), false);
     else if (store.data.items.some((item) => item.status === "ok")) advance();
   }
 
+  /** Rejects times that clash with a slot of the same kind; a live show may cut into a rerun. */
+  function checkSlot(input: SlotInput, ignoreId?: string): void {
+    const now = clock.now();
+    if (!Number.isFinite(input.startsAt) || input.startsAt <= now) throw new Error("Pick a time in the future.");
+    if (!(input.minutes >= 1 && input.minutes <= 1440)) throw new Error("The length must be between 1 minute and 24 hours.");
+    if (input.kind === "rerun" && !(input.videoId && store.get(input.videoId))) throw new Error("Choose a video from the library.");
+    if (input.kind === "live" && !input.title.trim()) throw new Error("Give the live show a name.");
+    const candidate: Slot = { ...input, id: "candidate", skipped: [] };
+    const horizon = now + 15 * DAY_MS;
+    const others = occurrences(store.data.slots.filter((s) => s.id !== ignoreId && s.kind === input.kind), now, horizon, lengthMs);
+    for (const mine of occurrences([candidate], now, horizon, lengthMs)) {
+      const clash = others.find((o) => o.start < mine.end && mine.start < o.end);
+      if (clash) throw new Error(`That overlaps ${slotTitle(clash.slot)} at ${airTime(clash.start, now)}.`);
+    }
+  }
+
+  /** A one-off that has started can't be changed; a weekly slot's later airings always can. */
+  function editable(id: string): Slot {
+    const slot = store.data.slots.find((s) => s.id === id);
+    if (!slot) throw new Error("That slot no longer exists.");
+    if (!slot.weekly && slot.startsAt <= clock.now()) throw new Error("That has already started.");
+    return slot;
+  }
+
+  const nextStart = (slot: Slot) => occurrences([slot], clock.now(), clock.now() + 15 * DAY_MS, lengthMs).find((o) => o.start > clock.now())?.start;
+
+  function announceSlot(slot: Slot, what: "added" | "moved" | "off", at = nextStart(slot)): void {
+    const title = slotTitle(slot);
+    const when = at ? airTime(at, clock.now()) : "";
+    const live = slot.kind === "live" ? "Live: " : "";
+    if (what === "off") announce(`${title}${when ? ` at ${when}` : ""} is no longer showing`);
+    else announce(what === "added" ? `New in the schedule: ${live}${title}, ${when}` : `${live}${title} is now at ${when}`);
+  }
+
   return {
+    addSlot(input: SlotInput): Slot {
+      checkSlot(input);
+      const slot: Slot = { ...input, id: `slot-${clock.now().toString(36)}-${store.data.slots.length}`, skipped: [] };
+      store.data.slots.push(slot);
+      store.save();
+      announceSlot(slot, "added");
+      return slot;
+    },
+    updateSlot(id: string, input: SlotInput): void {
+      const slot = editable(id);
+      checkSlot(input, id);
+      Object.assign(slot, input, { skipped: [] });
+      store.save();
+      announceSlot(slot, "moved");
+    },
+    removeSlot(id: string): void {
+      const slot = editable(id);
+      const at = nextStart(slot);
+      store.data.slots = store.data.slots.filter((s) => s !== slot);
+      store.save();
+      announceSlot(slot, "off", at);
+    },
+    /** Call off one airing of a slot. */
+    skipAiring(id: string, start: number): void {
+      const slot = store.data.slots.find((s) => s.id === id);
+      if (!slot || start <= clock.now()) throw new Error("That has already started.");
+      slot.skipped = [...slot.skipped.filter((time) => time > clock.now()), start];
+      store.save();
+      announceSlot(slot, "off", start);
+    },
+    /** Confirms the live show that's waiting, or starts one right now. */
+    goLive(title = "Live"): void {
+      const now = clock.now();
+      const hold = store.data.hold;
+      if (hold?.kind === "live") return;
+      // Going on a few minutes early counts as the scheduled show.
+      const due = pending(now, now + 15 * 60_000).find((o) => o.slot.kind === "live");
+      if (due) markAired(due);
+      const name = hold?.title ?? due?.slot.title ?? title;
+      split();
+      store.data.hold = { kind: "live", title: name, since: now };
+      store.save();
+      announce(`Live now: ${name}`);
+    },
+    /** Ends the live show, or calls off one that was waiting. */
+    endLive(): void {
+      const hold = store.data.hold;
+      if (!hold) return;
+      if (hold.kind === "standby") announce(`${hold.title} has been postponed`);
+      release();
+    },
+
     snapshot(): PlayerSnapshot {
       lastPoll = clock.now();
       wake();
-      const nextItem = current ? store.get(upNext(1)[0]?.id ?? "") : undefined;
+      const now = clock.now();
+      const duration = current?.durationSeconds ?? 0;
+      const startedAt = current ? now - position * 1000 : null;
+      const endsAt = startedAt !== null && duration ? startedAt + duration * 1000 : null;
+      notices = notices.filter((notice) => now - notice.at < NOTICE_MS);
+      const soon = store.data.hold ? undefined : pending(now, now + COUNTDOWN_MS).find((o) => o.slot.kind === "live" && o.start > now);
+      const hold = store.data.hold;
       return {
+        channelName: store.data.channelName,
+        channelBug: store.data.channelBug,
+        startedAt,
+        endsAt,
+        hold: hold ? { kind: hold.kind, title: hold.title } : null,
+        countdown: soon ? { title: soon.slot.title, at: soon.start } : null,
+        notices: notices.map(({ id, text }) => ({ id, text })),
         seq,
         reload,
         videoId: current?.id ?? null,
@@ -157,7 +394,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
         title: current?.title ?? "",
         publishedText: current?.publishedText ?? "",
         overlayEveryMinutes: store.data.overlayEveryMinutes,
-        next: nextItem ? { id: nextItem.id, title: nextItem.title } : null,
+        next: nextProgramme(endsAt),
       };
     },
 
@@ -202,6 +439,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
 
     /** Call about once a second: drives retries and the stall watchdog. */
     tick(): void {
+      runSchedule();
       if (!current || phase === "paused") return;
       const now = clock.now();
       if (!playerPresent()) {
@@ -221,7 +459,9 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       if (now - lastProgress > stallMs + (phase === "loading" ? 15_000 : 0)) retryOrSkip("playback stalled");
     },
 
-    skip: () => advance(),
+    skip(): void {
+      if (!store.data.hold) advance();
+    },
     pause(): void {
       if (current) phase = "paused";
     },
@@ -232,7 +472,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     },
     playNow(id: string): boolean {
       const item = store.get(id);
-      if (!item) return false;
+      if (!item || store.data.hold) return false;
       store.unflag(id);
       begin(item, 0, true);
       return true;
@@ -260,6 +500,18 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
         position,
         playerConnected: playerPresent(),
         upNext: upNext(5),
+        hold: store.data.hold,
+        interrupted: store.data.interrupted,
+        schedule: airings(clock.now(), clock.now() + 7 * DAY_MS).map((o) => ({
+          slotId: o.slot.id,
+          kind: o.slot.kind,
+          videoId: o.slot.videoId,
+          title: slotTitle(o.slot),
+          start: o.start,
+          end: o.end,
+          weekly: o.slot.weekly,
+          minutes: o.slot.minutes,
+        })),
       };
     },
   };

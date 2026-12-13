@@ -109,6 +109,17 @@ export function Home({
         </div>
         {error && <div className="alert">{error}</div>}
 
+        {reruns?.hold?.kind === "standby" && (
+          <div className="panel panel-row live-panel">
+            <div className="card-body">
+              <strong>{reruns.hold.title} is due. Are you ready?</strong>
+            </div>
+            <button className="btn primary" onClick={goToChannel}>
+              Open Channel
+            </button>
+          </div>
+        )}
+
         {reruns && reruns.items.length > 0 && (
           <div className="panel panel-row">
             <div className="card-body">

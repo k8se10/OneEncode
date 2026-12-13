@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { Slot } from "./schedule.js";
 
 export interface LibraryItem {
   id: string;
@@ -25,14 +26,42 @@ export interface RerunData {
   queue: string[];
   currentId: string | null;
   resumeSeconds: number;
-  /** 0 turns the "up next" overlay off. */
+  /** 0 turns the on-screen info bar off. */
   overlayEveryMinutes: number;
+  /** Shown in the corner and on the info bar. */
+  channelName: string;
+  channelBug: boolean;
+  slots: Slot[];
+  /** Airings already started or dealt with. */
+  aired: string[];
+  /** While set, reruns are held: waiting for the streamer to confirm, or live. */
+  hold: { kind: "standby" | "live"; title: string; since: number } | null;
+  /** A rerun split by a live show, to be finished afterwards. */
+  interrupted: { id: string; position: number } | null;
+  /** Rerun slots that came due during a live show. */
+  delayed: string[];
 }
 
 const MAX_HISTORY = 5000;
+const MAX_AIRED = 200;
 
 function empty(): RerunData {
-  return { version: 1, items: [], history: [], queue: [], currentId: null, resumeSeconds: 0, overlayEveryMinutes: 15 };
+  return {
+    version: 1,
+    items: [],
+    history: [],
+    queue: [],
+    currentId: null,
+    resumeSeconds: 0,
+    overlayEveryMinutes: 15,
+    channelName: "My Channel",
+    channelBug: true,
+    slots: [],
+    aired: [],
+    hold: null,
+    interrupted: null,
+    delayed: [],
+  };
 }
 
 export interface RerunStore {
@@ -69,6 +98,7 @@ export function createRerunStore(filePath: string | null): RerunStore {
     data,
     save() {
       if (data.history.length > MAX_HISTORY) data.history.splice(0, data.history.length - MAX_HISTORY);
+      if (data.aired.length > MAX_AIRED) data.aired.splice(0, data.aired.length - MAX_AIRED);
       if (!filePath) return;
       try {
         fs.mkdirSync(path.dirname(filePath), { recursive: true });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { addReruns, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, type RerunStatus } from "./rerunsApi";
+import { addReruns, fetchReruns, removeLogo, rerunAction, rerunItemAction, saveRerunSettings, uploadLogo, type RerunStatus } from "./rerunsApi";
+import { LiveControls, Schedule } from "./Schedule";
 
 export function useReruns(token: string) {
   const [reruns, setReruns] = useState<RerunStatus | null>(null);
@@ -64,6 +65,8 @@ export function Channel({ token }: { token: string }) {
     <div className="stack">
       {error && <div className="alert">{error}</div>}
 
+      <LiveControls token={token} reruns={reruns} run={run} />
+
       <section className="panel stack">
         <h2>On the channel</h2>
         {current ? (
@@ -99,16 +102,63 @@ export function Channel({ token }: { token: string }) {
           </button>
         </div>
         <label className="panel-row hint">
-          Show the "up next" overlay every
+          Show the now and next bar every
           <input
             type="number"
             min="0"
             max="240"
             className="narrow-input"
             defaultValue={reruns.overlayEveryMinutes}
-            onBlur={(e) => run(() => saveRerunSettings(token, Number(e.target.value)))}
+            onBlur={(e) => run(() => saveRerunSettings(token, { overlayEveryMinutes: Number(e.target.value) }))}
           />
           minutes (0 turns it off)
+        </label>
+      </section>
+
+      <Schedule token={token} reruns={reruns} run={run} />
+
+      <section className="panel stack">
+        <h2>On-screen look</h2>
+        <label className="panel-row hint">
+          Channel name
+          <input
+            maxLength={40}
+            defaultValue={reruns.channelName}
+            onBlur={(e) => run(() => saveRerunSettings(token, { channelName: e.target.value }))}
+          />
+        </label>
+        <div className="panel-row">
+          {reruns.logo ? (
+            <img className="logo-preview" src={`http://localhost:${location.port || "4771"}/player-api/logo?v=${reruns.logo}`} alt="Channel logo" />
+          ) : (
+            <span className="hint">No logo yet. A PNG with a transparent background looks best.</span>
+          )}
+          <label className="btn small">
+            {reruns.logo ? "Change logo" : "Choose logo"}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void run(() => uploadLogo(token, file));
+              }}
+            />
+          </label>
+          {reruns.logo && (
+            <button className="btn small" onClick={() => run(() => removeLogo(token))}>
+              Remove
+            </button>
+          )}
+        </div>
+        <label className="hint">
+          <input
+            type="checkbox"
+            checked={reruns.channelBug}
+            onChange={(e) => run(() => saveRerunSettings(token, { channelBug: e.target.checked }))}
+          />{" "}
+          Keep the logo in the top corner
         </label>
       </section>
 

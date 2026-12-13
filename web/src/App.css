@@ -49,6 +49,12 @@ input, select { font: inherit; color: var(--text); background: var(--bg); border
 .thumb { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; background: #000; border-radius: 2px; }
 .thumb.small { width: 72px; }
 .narrow-input { width: 80px; }
+.live-panel { border-color: #ff453a; }
+.slot-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 3px; }
+.slot { padding-left: 8px; border-left: 3px solid var(--border); }
+.slot.live { border-left-color: #ff453a; }
+.stack.tight { gap: 6px; }
+.logo-preview { height: 56px; max-width: 160px; object-fit: contain; }
 textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 8px 10px; resize: vertical; }
 .hint { color: var(--muted); font-size: 0.85rem; }
 .hint.warn { color: var(--warn); }

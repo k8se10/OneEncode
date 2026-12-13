@@ -113,8 +113,8 @@ describe("rerun engine", () => {
   it("offers what plays next for the overlay", () => {
     const { engine } = setup();
     const snapshot = engine.snapshot();
-    expect(snapshot.next?.id).toBeDefined();
-    expect(snapshot.next?.id).not.toBe(snapshot.videoId);
+    expect(snapshot.next?.videoId).toBeDefined();
+    expect(snapshot.next?.videoId).not.toBe(snapshot.videoId);
   });
 });
 

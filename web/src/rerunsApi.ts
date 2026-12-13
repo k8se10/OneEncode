@@ -6,6 +6,26 @@ export interface RerunItem {
   flagReason: string;
 }
 
+export interface Airing {
+  slotId: string;
+  kind: "rerun" | "live";
+  videoId: string | null;
+  title: string;
+  start: number;
+  end: number;
+  weekly: boolean;
+  minutes: number;
+}
+
+export interface SlotDraft {
+  kind: "rerun" | "live";
+  startsAt: number;
+  weekly: boolean;
+  videoId: string | null;
+  title: string;
+  minutes: number;
+}
+
 export interface RerunStatus {
   phase: "idle" | "loading" | "playing" | "paused";
   current: string | null;
@@ -15,6 +35,12 @@ export interface RerunStatus {
   queue: string[];
   items: RerunItem[];
   overlayEveryMinutes: number;
+  channelName: string;
+  channelBug: boolean;
+  /** Version of the channel logo, or null without one. */
+  logo: number | null;
+  hold: { kind: "standby" | "live"; title: string } | null;
+  schedule: Airing[];
 }
 
 async function request(token: string, path: string, body?: unknown): Promise<Response> {
@@ -47,6 +73,37 @@ export const rerunItemAction = async (
 export const addReruns = async (token: string, text: string): Promise<{ added: number; found: number }> =>
   (await request(token, "/add", { text })).json();
 
-export const saveRerunSettings = async (token: string, overlayEveryMinutes: number): Promise<void> => {
-  await request(token, "/settings", { overlayEveryMinutes });
+export const saveRerunSettings = async (
+  token: string,
+  settings: { overlayEveryMinutes?: number; channelName?: string; channelBug?: boolean },
+): Promise<void> => {
+  await request(token, "/settings", settings);
 };
+
+export const saveSlot = async (token: string, id: string | null, slot: SlotDraft): Promise<void> => {
+  await request(token, id ? `/slots/${encodeURIComponent(id)}` : "/slots", slot);
+};
+
+export const slotAction = async (token: string, id: string, action: "remove" | "skip", start?: number): Promise<void> => {
+  await request(token, `/slots/${encodeURIComponent(id)}/${action}`, { start });
+};
+
+export const liveAction = async (token: string, action: "start" | "end"): Promise<void> => {
+  await request(token, `/live/${action}`);
+};
+
+export const removeLogo = async (token: string): Promise<void> => {
+  await request(token, "/logo/remove");
+};
+
+export async function uploadLogo(token: string, file: File): Promise<void> {
+  const res = await fetch("/api/reruns/logo", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": file.type || "application/octet-stream" },
+    body: file,
+  });
+  if (!res.ok) {
+    const failure = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(failure.error ?? "Use a PNG, JPG, WebP or GIF image under 4 MB.");
+  }
+}
