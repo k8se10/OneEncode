@@ -9,8 +9,9 @@ import { createApiRouter } from "./api.js";
 import { createConfigApiRouter } from "./configApi.js";
 import { LiveStateTracker } from "./liveState.js";
 import { startReruns } from "../reruns/routes.js";
+import { resourcePath } from "../paths.js";
 
-const WEB_DIST_DIR = path.resolve(process.cwd(), "web/dist");
+const WEB_DIST_DIR = resourcePath("web/dist");
 
 export interface UiServerHandle {
   port: number;
@@ -28,7 +29,7 @@ export interface UiServerHandle {
  */
 export function startUiServer(
   pipeline: RunningPipeline,
-  options: { port?: number; usingDefaultConfig?: boolean; onListenError?: (message: string) => void } = {},
+  options: { port?: number; usingDefaultConfig?: boolean; onListening?: () => void; onListenError?: (message: string) => void } = {},
 ): UiServerHandle {
   const port = options.port ?? 4771;
   const token = loadOrCreateUiToken();
@@ -90,6 +91,7 @@ export function startUiServer(
 
   server.listen(port, "127.0.0.1", () => {
     console.log(`[oneencode-ui] dashboard listening on http://127.0.0.1:${port} (token required — see state/ui-token.txt)`);
+    options.onListening?.();
   });
 
   return {

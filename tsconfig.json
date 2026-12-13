@@ -13,6 +13,6 @@
     "declaration": false,
     "sourceMap": true
   },
-  "include": ["src/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["node_modules", "dist", "web"]
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "electron/**/*.ts"],
+  "exclude": ["node_modules", "dist", "dist-app", "web"]
 }

@@ -59,7 +59,7 @@ function runFfmpeg(argv: string[]): Promise<boolean> {
     };
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn("ffmpeg", argv, { stdio: "ignore" });
+      child = spawn("ffmpeg", argv, { windowsHide: true, stdio: "ignore" });
     } catch {
       finish(false);
       return;

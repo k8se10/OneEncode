@@ -1,0 +1,35 @@
+# The Windows installer. Build it with scripts/package-win.ps1, which also
+# stages ffmpeg into dist-pkg/ffmpeg first.
+appId: com.oneencode.app
+productName: OneEncode
+directories:
+  output: dist-release
+  buildResources: assets
+files:
+  - dist-app/main.cjs
+  - assets/icon.ico
+  - package.json
+  # Everything the app needs is bundled into main.cjs.
+  - "!node_modules"
+extraResources:
+  - from: web/dist
+    to: app-files/web/dist
+  - from: tools/mediamtx
+    to: app-files/tools/mediamtx
+    filter: [mediamtx.exe, LICENSE]
+  - from: config
+    to: app-files/config
+    filter: [mediamtx.yml, platformProfiles.yaml, legs.default.yaml]
+  - from: dist-pkg/ffmpeg
+    to: app-files
+  - from: LICENSE
+    to: app-files/LICENSE
+win:
+  target: nsis
+  icon: assets/icon.ico
+  artifactName: OneEncode-Setup-${version}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  # Settings, stream keys and the rerun library survive an uninstall.
+  deleteAppDataOnUninstall: false

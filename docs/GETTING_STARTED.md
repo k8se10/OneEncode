@@ -6,7 +6,7 @@ For the full config schema, rendition/leg reference, and encoder details, see [`
 
 ## 1. Prerequisites
 
-**If you downloaded a standalone release build** (a folder with `oneencode.exe` in it, produced by `npm run package:win`), you can skip this whole section — FFmpeg, MediaMTX, and Node itself are all bundled in that folder already. Just go to the folder and run `oneencode.exe`; the rest of this tutorial (from step 3 onward) still applies for configuring it.
+**If you used the installer** (`OneEncode-Setup-<version>.exe`), skip to step 3 onward: everything is included. OneEncode opens its own window; closing it leaves it running in the tray, and **Quit** is on the tray icon's menu. Settings live in `%APPDATA%\OneEncode\data` (tray menu, **Open settings folder**). On first launch it offers to copy your settings from an older OneEncode folder.
 
 **If you're running from source** (`npm run dev`), you need:
 
@@ -32,7 +32,7 @@ For the full config schema, rendition/leg reference, and encoder details, see [`
   2. Extract `mediamtx.exe` into `tools/mediamtx/mediamtx.exe` in this repo (create the folder if it doesn't exist).
   3. That's it — `config/mediamtx.yml` (already committed in this repo) configures it; you don't need to touch MediaMTX's own config yourself.
 
-If you'd rather build the standalone package yourself instead of continuing with the source path below, run `npm run package:win` from a working dev setup (i.e. after finishing this prerequisites section) — it produces a `dist-release/OneEncode/` folder with `oneencode.exe` and every dependency (Node, FFmpeg, MediaMTX) bundled in, ready to copy to another machine.
+To build the installer yourself, finish this section and `npm install`, then run `npm run package:win`. It writes `dist-release/OneEncode-Setup-<version>.exe`.
 
 ## 2. Clone and install
 

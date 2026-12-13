@@ -105,7 +105,7 @@ function Dashboard({ token, onAuthLost }: { token: string; onAuthLost: () => voi
   return (
     <div className="app">
       <header className="topbar">
-        <img className="logo-header" src="/logo.png" alt="OneEncode" />
+        <img className="logo-header" src="/favicon.png" alt="OneEncode" />
         <nav>
           {tabs.map(([key, label]) => (
             <button key={key} className={`tab ${tab === key && !setupOpen ? "active" : ""}`} onClick={() => openTab(key)}>

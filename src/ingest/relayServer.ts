@@ -2,8 +2,9 @@ import { spawn, type ChildProcess } from "node:child_process";
 import readline from "node:readline";
 import path from "node:path";
 import { logEvent } from "../logging/logger.js";
+import { resourcePath } from "../paths.js";
 
-const MEDIAMTX_EXE = path.resolve(process.cwd(), "tools/mediamtx/mediamtx.exe");
+const MEDIAMTX_EXE = resourcePath("tools/mediamtx/mediamtx.exe");
 const MEDIAMTX_CONFIG = path.resolve(process.cwd(), "config/mediamtx.yml");
 const RESPAWN_DELAY_MS = 3_000;
 
