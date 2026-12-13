@@ -181,6 +181,9 @@
     $('countdown').classList.toggle('on', left > 0);
     $('countdown').classList.toggle('last', left > 0 && left <= 10000);
     if (left > 0) {
+      const change = latest.countdown.kind === 'switch';
+      $('countdown').classList.toggle('switch', change);
+      $('countdownLabel').textContent = setting(change ? 'switchIn' : 'liveIn');
       const seconds = Math.ceil(left / 1000);
       $('countdownTime').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     }

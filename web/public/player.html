@@ -133,6 +133,7 @@
   /* ---- live countdown ---- */
   #countdown { position: fixed; z-index: 12; top: 4vmin; left: 4.5vmin; display: flex; font-size: calc(3 * var(--unit)); visibility: hidden; transition: visibility 0s .5s; }
   body[data-corner="tl"] #countdown { left: auto; right: 4.5vmin; }
+  #countdown.switch .head { background: var(--primary); }
   #countdown.on { visibility: visible; transition: none; }
   #countdown .head { display: flex; align-items: center; gap: 1.2vmin; padding: 1.1vmin 3vmin; background: var(--live); clip-path: var(--clip-chip); border-radius: var(--radius); }
   #countdown .head i { width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: var(--ink); animation: pulse 1s ease infinite; }
@@ -219,7 +220,7 @@
 </div>
 
 <div id="strap"><div id="strapHead" class="caps part" data-word="notice">Schedule change</div><div id="strapBody" class="part"><span class="mask"><span id="strapText"></span></span></div></div>
-<div id="countdown"><div class="head caps part"><i></i><span data-word="liveIn">Live in</span></div><div id="countdownTime" class="part"></div></div>
+<div id="countdown"><div class="head caps part"><i></i><span id="countdownLabel">Live in</span></div><div id="countdownTime" class="part"></div></div>
 
 <div id="card">
   <img id="cardArt" alt="">

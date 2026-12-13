@@ -53,7 +53,7 @@ function sizeOf(video: Record<string, unknown>): number {
 
 const gigabytes = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`;
 
-export function createDownloads(store: RerunStore, tools: Tools = realTools) {
+export function createDownloads(store: RerunStore, tools: Tools = realTools, onSaved: (id: string) => void = () => {}) {
   const queue: string[] = [];
   const failed = new Map<string, string>();
   let job: Job | null = null;
@@ -93,15 +93,15 @@ export function createDownloads(store: RerunStore, tools: Tools = realTools) {
   }
 
   async function fetchOne(item: LibraryItem): Promise<void> {
-    const owner = store.data.owner;
-    if (!owner) throw new Error("Prove the channel is yours first.");
+    if (!store.data.owners.length) throw new Error("Prove a channel is yours first.");
     const quality = store.data.quality;
     const folder = store.data.downloadFolder;
     fs.mkdirSync(folder, { recursive: true });
     const url = `https://www.youtube.com/watch?v=${item.id}`;
 
     const video = await tools.describe(url, ["--no-playlist", ...formatArgs(quality)]);
-    if (video.channel_id !== owner.channelId) throw new Error("That video isn't on your channel, so it can't be downloaded.");
+    const owner = store.data.owners.find((o) => o.channelId === video.channel_id);
+    if (!owner) throw new Error("That video isn't on your channel, so it can't be downloaded.");
     if (cancelled) throw new Error("Cancelled.");
     const sourceFps = Number(video.fps) || 0;
     const converting = quality.fps > 0 && sourceFps > quality.fps + 0.5;
@@ -146,6 +146,7 @@ export function createDownloads(store: RerunStore, tools: Tools = realTools) {
     item.file = file;
     item.fileQuality = `${video.height ?? "?"}p${Math.round(fps) || ""}`;
     store.save();
+    onSaved(item.id);
     console.log(`[oneencode] downloads: saved ${item.id} at ${item.fileQuality}`);
   }
 
@@ -188,20 +189,34 @@ export function createDownloads(store: RerunStore, tools: Tools = realTools) {
       if (!String(channel.description ?? "").includes(code)) {
         throw new Error("The code isn't in that channel's description yet. YouTube can take a minute to show a change.");
       }
-      store.data.owner = { channelId, url, name: String(channel.channel ?? channel.title ?? url) };
+      store.data.owners = [...store.data.owners.filter((o) => o.channelId !== channelId), { channelId, url, name: String(channel.channel ?? channel.title ?? url) }];
       store.data.ownerCode = null;
       store.save();
     },
-    forget(): void {
-      store.data.owner = null;
+    forget(channelId: string): void {
+      store.data.owners = store.data.owners.filter((o) => o.channelId !== channelId);
       store.save();
     },
-    /** Puts the channel's past live streams in the library. Returns how many were new. */
+    /** Drops a channel that was being added. */
+    cancelCode(): void {
+      store.data.ownerCode = null;
+      store.save();
+    },
+    /** Puts every proven channel's past live streams in the library. Returns how many were new. */
     async importStreams(): Promise<number> {
-      const owner = store.data.owner;
-      if (!owner) throw new Error("Prove the channel is yours first.");
-      const list = await tools.describe(`${owner.url}/streams`, ["--flat-playlist"]);
-      const entries = (list.entries as Array<Record<string, unknown>> | undefined) ?? [];
+      if (!store.data.owners.length) throw new Error("Prove a channel is yours first.");
+      const entries: Array<Record<string, unknown>> = [];
+      let failure: unknown;
+      for (const owner of store.data.owners) {
+        try {
+          const list = await tools.describe(`${owner.url}/streams`, ["--flat-playlist"]);
+          entries.push(...((list.entries as Array<Record<string, unknown>> | undefined) ?? []));
+        } catch (err) {
+          // A channel with no live streams tab mustn't stop the others.
+          failure = err;
+        }
+      }
+      if (failure && !entries.length) throw failure;
       const videos = entries.flatMap((entry) => {
         const id = String(entry.id ?? "");
         // Upcoming and on-air streams can't be rerun yet.
@@ -219,7 +234,7 @@ export function createDownloads(store: RerunStore, tools: Tools = realTools) {
       store.save();
     },
     enqueue(ids: string[]): void {
-      if (!store.data.owner) throw new Error("Prove the channel is yours first.");
+      if (!store.data.owners.length) throw new Error("Prove a channel is yours first.");
       for (const id of ids) {
         const item = store.get(id);
         if (!item || queue.includes(id) || job?.id === id || (item.file && fs.existsSync(item.file))) continue;

@@ -57,8 +57,11 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   /** The channel plays downloaded files only. */
   const onDisk = (item: LibraryItem) => !!item.file && fs.existsSync(item.file);
   const engine = createEngine(store, { available: onDisk });
-  const downloads = createDownloads(store);
   const screens = createScreens(store);
+  // A new download is checked for waiting screens straight away, as are any that were missed.
+  const downloads = createDownloads(store, undefined, (id) => void screens.scan([id]));
+  const unchecked = store.data.items.filter((item) => item.file && !item.skips);
+  if (store.data.screens.length && unchecked.length) void screens.scan(unchecked.map((item) => item.id));
   /** Downloading waits for the current risk notice to be accepted. */
   const accepted = () => store.data.acceptedTerms?.version === TERMS_VERSION;
   const ticker = setInterval(() => engine.tick(), 1000);
@@ -188,7 +191,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     res.json({
       ...engine.status(),
       terms: { ...TERMS, version: TERMS_VERSION, accepted: accepted() },
-      owner: store.data.owner,
+      owners: store.data.owners,
       ownerCode: store.data.ownerCode,
       downloadFolder: store.data.downloadFolder,
       quality: store.data.quality,
@@ -290,7 +293,8 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       return { ok: true };
     }),
   );
-  control.post("/owner/forget", (_req, res) => attempt(res, () => downloads.forget()));
+  control.post("/owner/forget", (req, res) => attempt(res, () => downloads.forget(String(req.body?.channelId ?? ""))));
+  control.post("/owner/cancel", (_req, res) => attempt(res, () => downloads.cancelCode()));
   control.post("/import", (_req, res) => void reply(res, async () => ({ added: await downloads.importStreams() })));
   control.post("/downloads/options", (req, res) => {
     const { folder, height, fps } = (req.body ?? {}) as Record<string, unknown>;
@@ -368,6 +372,23 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     store.save();
     res.json({ ok: true });
   });
+
+  /** Looks the video over before it goes on, so the streamer can confirm what will be cut. */
+  control.post("/items/:id/prepare", (req, res) =>
+    void reply(res, async () => {
+      const { id } = req.params as { id: string };
+      const item = store.get(id);
+      if (!item || !onDisk(item)) throw new Error("Download that video first.");
+      await screens.scan([id]);
+      return { skips: item.skips ?? [], screens: store.data.screens.length };
+    }),
+  );
+  control.post("/items/:id/switch", (req, res) => {
+    const seconds = Math.min(600, Math.max(0, Math.round(Number(req.body?.seconds) || 0)));
+    if (engine.switchTo((req.params as { id: string }).id, seconds)) res.json({ ok: true });
+    else res.status(409).json({ error: store.data.hold ? "A live show has the channel. Go back to reruns first." : "Download that video first." });
+  });
+  control.post("/switch/cancel", (_req, res) => attempt(res, () => engine.cancelSwitch()));
 
   const itemActions: Record<string, (id: string) => void> = {
     play: (id) => void engine.playNow(id),

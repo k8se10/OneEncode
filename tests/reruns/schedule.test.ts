@@ -108,6 +108,23 @@ describe("schedule", () => {
     expect(() => engine.removeSlot(made.id)).toThrow(/already started/);
   });
 
+  it("counts viewers into a change of programme, which live overrides", () => {
+    const { engine } = setup();
+    const first = engine.snapshot().videoId!;
+    const other = [a, b, c].find((id) => id !== first)!;
+    expect(engine.switchTo(other, 30)).toBe(true);
+    expect(engine.snapshot()).toMatchObject({ videoId: first, countdown: { kind: "switch" } });
+    expect(engine.snapshot().notices.at(-1)?.text).toContain("Coming up shortly");
+    run(engine, 1);
+    expect(engine.snapshot().videoId).toBe(other);
+
+    engine.switchTo(first, 30);
+    engine.goLive();
+    engine.endLive();
+    expect(engine.snapshot().videoId).toBe(other);
+    expect(engine.snapshot().countdown).toBeNull();
+  });
+
   it("never puts a bare video id on screen", () => {
     const { store, engine } = setup();
     store.get(a)!.title = a;

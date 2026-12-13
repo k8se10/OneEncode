@@ -57,13 +57,21 @@ describe("downloading your own videos", () => {
     await expect(context.downloads.verify("@me.channel")).rejects.toThrow(/code/);
     expect(() => context.downloads.enqueue([id])).toThrow(/yours/);
     await verified(context);
-    expect(context.store.data.owner?.channelId).toBe(MINE);
+    expect(context.store.data.owners.map((o) => o.channelId)).toEqual([MINE]);
+  });
+
+  it("keeps each verified channel until it is removed", async () => {
+    const context = setup();
+    await verified(context);
+    context.store.data.owners.push({ channelId: "UC" + "c".repeat(22), url: "u", name: "Second" });
+    context.downloads.forget(MINE);
+    expect(context.store.data.owners.map((o) => o.name)).toEqual(["Second"]);
   });
 
   it("refuses a video from another channel", async () => {
     const context = setup();
     await verified(context);
-    context.store.data.owner!.channelId = "UC" + "b".repeat(22);
+    context.store.data.owners[0].channelId = "UC" + "b".repeat(22);
     context.downloads.enqueue([id]);
     await settled();
     expect(context.downloaded).toHaveLength(0);

@@ -53,6 +53,7 @@ export interface StyleField {
 }
 
 export interface RerunStatus {
+  switching: { id: string; at: number } | null;
   screens: Array<{ id: string; kind: ScreenKind; picture: string }>;
   scanning: string | null;
   label: Label;
@@ -63,7 +64,7 @@ export interface RerunStatus {
     themes: Array<{ key: string; name: string; kind: "colour" | "genre"; swatch: Record<string, StyleValue> }>;
   };
   detected: Record<string, string | null>;
-  owner: { channelId: string; url: string; name: string } | null;
+  owners: Array<{ channelId: string; url: string; name: string }>;
   ownerCode: string | null;
   downloadFolder: string;
   quality: { height: number; fps: number };
@@ -177,6 +178,22 @@ export async function uploadScreen(token: string, file: File, kind: ScreenKind):
   });
   if (!res.ok) throw new Error("That picture couldn't be used. Try a PNG or JPG under 8 MB.");
 }
+
+export interface Prepared {
+  skips: Array<{ from: number; to: number; kind: ScreenKind }>;
+  screens: number;
+}
+
+export const prepareVideo = async (token: string, id: string): Promise<Prepared> =>
+  (await request(token, `/items/${encodeURIComponent(id)}/prepare`, {})).json();
+
+export const switchTo = async (token: string, id: string, seconds: number): Promise<void> => {
+  await request(token, `/items/${encodeURIComponent(id)}/switch`, { seconds });
+};
+
+export const cancelSwitch = async (token: string): Promise<void> => {
+  await request(token, "/switch/cancel", {});
+};
 
 export const removeLogo = async (token: string): Promise<void> => {
   await request(token, "/logo/remove");

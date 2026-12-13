@@ -99,6 +99,8 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
   /** The history entry for what's on now, until it has actually played. */
   let unplayed: object | null = null;
   let upcoming: SmartPick[] = [];
+  /** A change of programme the streamer has confirmed, counting down on screen. */
+  let switching: { id: string; at: number } | null = null;
   let notices: Array<Notice & { at: number }> = [];
   let noticeId = clock.now();
 
@@ -157,6 +159,8 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
 
   /** Take the video off air for a live show, remembering where it got to. */
   function split(): void {
+    // Live wins over a change that was counting down.
+    switching = null;
     if (!current) return;
     store.data.interrupted = { id: current.id, position };
     current = null;
@@ -329,7 +333,11 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     const soon = hold ? undefined : pending(now, now + COUNTDOWN_MS).find((o) => o.slot.kind === "live" && o.start > now);
     return {
       hold: hold ? { kind: hold.kind, title: hold.title } : null,
-      countdown: soon ? { title: soon.slot.title, at: soon.start } : null,
+      countdown: switching
+        ? { kind: "switch", title: store.get(switching.id)?.title ?? "", at: switching.at }
+        : soon
+          ? { kind: "live", title: soon.slot.title, at: soon.start }
+          : null,
       notices: notices.map(({ id, text }) => ({ id, text })),
     };
   }
@@ -455,6 +463,11 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     /** Call about once a second: drives retries and the stall watchdog. */
     tick(): void {
       runSchedule();
+      if (switching && clock.now() >= switching.at) {
+        const item = store.get(switching.id);
+        switching = null;
+        if (item && canPlay(item) && !store.data.hold) begin(item, 0, true);
+      }
       if (!current || phase === "paused") return;
       const now = clock.now();
       if (!playerPresent()) {
@@ -474,6 +487,25 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       if (now - lastProgress > stallMs + (phase === "loading" ? 15_000 : 0)) retryOrSkip("playback stalled");
     },
 
+    /** Change programme after a countdown viewers can see; 0 changes at once. */
+    switchTo(id: string, seconds: number): boolean {
+      const item = store.get(id);
+      if (!item || store.data.hold || !available(item)) return false;
+      store.unflag(id);
+      if (seconds <= 0) {
+        switching = null;
+        begin(item, 0, true);
+        return true;
+      }
+      switching = { id, at: clock.now() + seconds * 1000 };
+      announce(`Coming up shortly: ${onAirTitle(item)}`);
+      return true;
+    },
+    cancelSwitch(): void {
+      if (!switching) return;
+      switching = null;
+      announce("The change of programme is off");
+    },
     skip(): void {
       if (!store.data.hold) advance();
     },
@@ -506,6 +538,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     },
     /** Drop a removed video if it is on air. */
     removed(id: string): void {
+      if (switching?.id === id) switching = null;
       if (current?.id === id) advance();
     },
     status() {
@@ -516,6 +549,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
         playerConnected: playerPresent(),
         upNext: upNext(5),
         hold: store.data.hold,
+        switching,
         interrupted: store.data.interrupted,
         schedule: airings(clock.now(), clock.now() + 7 * DAY_MS).map((o) => ({
           slotId: o.slot.id,

@@ -4,6 +4,7 @@ import { LiveControls, Schedule } from "./Schedule";
 import { MyVideos } from "./MyVideos";
 import { Look } from "./Look";
 import { Screens } from "./Screens";
+import { ConfirmSwitch, PendingSwitch } from "./Switch";
 
 export function useReruns(token: string) {
   const [reruns, setReruns] = useState<RerunStatus | null>(null);
@@ -45,6 +46,7 @@ export function Channel({ token }: { token: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   /** null is closed; "" follows the channel; otherwise a video's id. */
   const [preview, setPreview] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (!reruns) return <p className="hint">Loading…</p>;
@@ -91,6 +93,11 @@ export function Channel({ token }: { token: string }) {
           </div>
         </div>
       )}
+
+      {confirming && (
+        <ConfirmSwitch key={confirming} token={token} id={confirming} title={byId.get(confirming)?.title ?? ""} run={run} onClose={() => setConfirming(null)} />
+      )}
+      <PendingSwitch token={token} reruns={reruns} run={run} />
 
       <LiveControls token={token} reruns={reruns} run={run} />
 
@@ -252,7 +259,7 @@ export function Channel({ token }: { token: string }) {
                   </option>
                 ))}
             </select>
-            {reruns.owner && reruns.terms.accepted && !item.file && (
+            {reruns.owners.length > 0 && reruns.terms.accepted && !item.file && (
               <button
                 className="btn small"
                 disabled={reruns.downloads.job?.id === item.id || reruns.downloads.waiting.includes(item.id)}
@@ -264,7 +271,7 @@ export function Channel({ token }: { token: string }) {
             <button className="btn small" disabled={!item.file} onClick={() => setPreview(item.id)}>
               Preview
             </button>
-            <button className="btn small" disabled={!item.file} onClick={() => run(() => rerunItemAction(token, item.id, "play"))}>
+            <button className="btn small" disabled={!item.file} onClick={() => setConfirming(item.id)}>
               Play now
             </button>
             <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "queue"))}>

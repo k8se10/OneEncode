@@ -58,7 +58,7 @@ export interface RerunData {
   /** The streamer's acceptance of the channel's risk notice; see terms.ts. */
   acceptedTerms: { version: number; at: string } | null;
   /** The streamer's proven channel; downloads are limited to it. */
-  owner: { channelId: string; url: string; name: string } | null;
+  owners: Array<{ channelId: string; url: string; name: string }>;
   ownerCode: string | null;
   downloadFolder: string;
   quality: Quality;
@@ -87,7 +87,7 @@ function empty(): RerunData {
     interrupted: null,
     delayed: [],
     acceptedTerms: null,
-    owner: null,
+    owners: [],
     ownerCode: null,
     downloadFolder: path.join(os.homedir(), "Videos", "OneEncode", "streams"),
     quality: { height: 0, fps: 0 },
@@ -118,6 +118,10 @@ export function createRerunStore(filePath: string | null): RerunStore {
   if (filePath && fs.existsSync(filePath)) {
     try {
       data = { ...empty(), ...(JSON.parse(fs.readFileSync(filePath, "utf8")) as Partial<RerunData>) };
+      // Earlier versions held a single channel.
+      const old = data as RerunData & { owner?: RerunData["owners"][number] | null };
+      if (old.owner && !data.owners.length) data.owners = [old.owner];
+      delete old.owner;
     } catch (err) {
       const backup = `${filePath}.corrupt-${Date.now()}`;
       fs.copyFileSync(filePath, backup);

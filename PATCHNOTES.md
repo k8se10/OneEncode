@@ -4,6 +4,8 @@
 
 ### What's New
 
+- **More than one channel.** Verify each channel you own with its own code; importing and downloading cover all of them.
+- **Play now asks first.** The video is scanned for your waiting screens, you see what will be skipped, and viewers get a notice and a countdown before the change. New downloads are scanned automatically.
 - **Preview.** Watch what the channel is showing, or any downloaded video with its graphics and skips, inside the app. It's silent until clicked and changes nothing on air.
 - **The channel plays your downloaded files.** YouTube's embedded player is gone: no ads or title bar, nothing missed at the start of a video, and instant skips. Only downloaded videos play.
 - **Skip your waiting screens.** For a downloaded stream, point out your "starting soon", break and ending screens (or upload the artwork, or let it suggest still stretches). The stream is scanned in seconds and the channel skips those parts.

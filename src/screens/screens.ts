@@ -48,8 +48,9 @@ export function createScreens(store: RerunStore, ffmpeg: Ffmpeg = runFfmpeg) {
   async function framesOf(file: string): Promise<Uint8Array[]> {
     const known = cache.get(file);
     if (known) return known;
-    // Only keyframes are decoded, which is enough to spot a screen and takes seconds rather than an hour.
-    const raw = await ffmpeg(["-discard", "nokey", "-i", file, "-an", "-vf", `fps=1/${STEP},scale=${WIDTH}:${HEIGHT}`, ...SIGNATURE_ARGS]);
+    // Everything but the keyframes is thrown away before decoding: enough to spot a screen, in seconds
+    // rather than an hour. Decoder hints for this are ignored by some codecs and containers.
+    const raw = await ffmpeg(["-bsf:v", "noise=drop=not(key)", "-i", file, "-an", "-vf", `fps=1/${STEP},scale=${WIDTH}:${HEIGHT}`, ...SIGNATURE_ARGS]);
     const frames = splitSignatures(raw);
     cache.set(file, frames);
     return frames;

@@ -28,7 +28,7 @@ export function MyVideos({ token, reruns, run }: { token: string; reruns: RerunS
   const [channel, setChannel] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { owner, ownerCode, quality, downloads } = reruns;
+  const { owners, ownerCode, quality, downloads } = reruns;
   const job = downloads.job;
   const notDownloaded = reruns.items.filter((item) => !item.file).map((item) => item.id);
 
@@ -44,39 +44,54 @@ export function MyVideos({ token, reruns, run }: { token: string; reruns: RerunS
     return <Notice terms={reruns.terms} onAccept={() => void run(() => acceptTerms(token, reruns.terms.version))} />;
   }
 
-  if (!owner) {
+  /** Proving a channel: the first one, or another while the rest carry on. */
+  const proving = (
+    <>
+      {ownerCode ? (
+        <>
+          <p>1. In YouTube Studio, add this code anywhere in that channel's description and publish:</p>
+          <div className="copyable">
+            <code>{ownerCode}</code>
+            <button className="btn small" onClick={() => void navigator.clipboard.writeText(ownerCode)}>
+              Copy
+            </button>
+          </div>
+          <p>2. Enter the channel and check it. You can remove the code afterwards.</p>
+          <div className="panel-row">
+            <input className="wide-input" value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="@yourchannel or its address" />
+            <button
+              className="btn primary"
+              disabled={!channel.trim() || busy !== null}
+              onClick={() =>
+                void slow("Checking…", async () => {
+                  await downloadsPost(token, "/owner/verify", { channel });
+                  setChannel("");
+                })
+              }
+            >
+              {busy ?? "Verify"}
+            </button>
+            <button className="btn" onClick={() => run(() => downloadsPost(token, "/owner/cancel"))}>
+              Cancel
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="actions">
+          <button className={owners.length ? "btn small" : "btn primary"} onClick={() => run(() => downloadsPost(token, "/owner/code"))}>
+            {owners.length ? "Add another channel" : "Get a code"}
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  if (!owners.length) {
     return (
       <section className="panel stack">
         <h2>Your channel</h2>
         <p className="hint">Prove a channel is yours to import its past streams and download them. You don't sign in.</p>
-        {ownerCode ? (
-          <>
-            <p>1. In YouTube Studio, add this code anywhere in your channel description and publish:</p>
-            <div className="copyable">
-              <code>{ownerCode}</code>
-              <button className="btn small" onClick={() => void navigator.clipboard.writeText(ownerCode)}>
-                Copy
-              </button>
-            </div>
-            <p>2. Enter your channel and check it. You can remove the code afterwards.</p>
-            <div className="panel-row">
-              <input className="wide-input" value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="@yourchannel or its address" />
-              <button
-                className="btn primary"
-                disabled={!channel.trim() || busy !== null}
-                onClick={() => void slow("Checking…", () => downloadsPost(token, "/owner/verify", { channel }))}
-              >
-                {busy ?? "Verify"}
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="actions">
-            <button className="btn primary" onClick={() => run(() => downloadsPost(token, "/owner/code"))}>
-              Get a code
-            </button>
-          </div>
-        )}
+        {proving}
       </section>
     );
   }
@@ -85,12 +100,16 @@ export function MyVideos({ token, reruns, run }: { token: string; reruns: RerunS
 
   return (
     <section className="panel stack">
-      <div className="panel-row">
-        <h2>Your channel · {owner.name}</h2>
-        <button className="btn small push" onClick={() => run(() => downloadsPost(token, "/owner/forget"))}>
-          Change channel
-        </button>
-      </div>
+      <h2>Your {owners.length === 1 ? "channel" : "channels"}</h2>
+      {owners.map((owner) => (
+        <div key={owner.channelId} className="panel-row">
+          <span className="card-body">{owner.name}</span>
+          <button className="btn small" onClick={() => run(() => downloadsPost(token, "/owner/forget", { channelId: owner.channelId }))}>
+            Remove
+          </button>
+        </div>
+      ))}
+      {proving}
 
       <div className="actions">
         <button
