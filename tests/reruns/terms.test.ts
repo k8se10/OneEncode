@@ -55,6 +55,10 @@ describe("downloaded files and the download notice", () => {
     expect((await fetch(`${base}/player-api/media/${id}`)).status).toBe(404);
 
     reruns.store.get(id)!.file = file;
+    // A preview shows it without putting anything on air.
+    const peek = (await (await fetch(`${base}/player-api/peek?video=${id}`)).json()) as { videoId: string };
+    expect(peek.videoId).toBe(id);
+    expect(reruns.store.data.history).toHaveLength(0);
     expect((await state()).videoId).toBe(id);
     const part = await fetch(`${base}/player-api/media/${id}`, { headers: { Range: "bytes=2-4" } });
     expect(part.status).toBe(206);

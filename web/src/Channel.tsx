@@ -43,6 +43,8 @@ export function Channel({ token }: { token: string }) {
   const [links, setLinks] = useState("");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  /** null is closed; "" follows the channel; otherwise a video's id. */
+  const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (!reruns) return <p className="hint">Loading…</p>;
@@ -73,10 +75,32 @@ export function Channel({ token }: { token: string }) {
     <div className="stack">
       {error && <div className="alert">{error}</div>}
 
+      {preview !== null && (
+        <div className="modal-back" onClick={() => setPreview(null)}>
+          <div className="modal preview-modal stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="panel-row">
+              <h2>{preview ? (byId.get(preview)?.title ?? "Preview") : "Channel preview"}</h2>
+              <button className="btn small push" onClick={() => setPreview(null)}>
+                Close
+              </button>
+            </div>
+            <div className="monitor">
+              <iframe title="Channel preview" allow="autoplay" src={`${playerUrl()}?preview=1${preview ? `&video=${encodeURIComponent(preview)}` : ""}`} />
+            </div>
+            <span className="hint">Click the picture for sound. This doesn't change what OBS is showing.</span>
+          </div>
+        </div>
+      )}
+
       <LiveControls token={token} reruns={reruns} run={run} />
 
       <section className="panel stack">
-        <h2>On the channel</h2>
+        <div className="panel-row">
+          <h2>On the channel</h2>
+          <button className="btn small push" disabled={!reruns.items.some((item) => item.file)} onClick={() => setPreview("")}>
+            Preview
+          </button>
+        </div>
         {current ? (
           <div className="panel-row">
             <img className="thumb" src={thumbnail(current.id)} alt="" />
@@ -237,6 +261,9 @@ export function Channel({ token }: { token: string }) {
                 Download
               </button>
             )}
+            <button className="btn small" disabled={!item.file} onClick={() => setPreview(item.id)}>
+              Preview
+            </button>
             <button className="btn small" disabled={!item.file} onClick={() => run(() => rerunItemAction(token, item.id, "play"))}>
               Play now
             </button>

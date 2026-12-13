@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const Look = window.OneEncodeLook;
   const params = new URLSearchParams(location.search);
-  const demo = params.has('demo'), overlay = params.has('overlay');
+  const demo = params.has('demo'), overlay = params.has('overlay'), preview = params.has('preview');
   const player = $('player');
   let playing = false, startAt = 0;
   let seq = -1, videoId = null, paused = false, latest = null;
@@ -16,7 +16,7 @@
   const setting = (key) => latest.look.style[key];
 
   function post(type, value) {
-    if (demo) return;
+    if (demo || preview) return;
     fetch('/player-api/event', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-OneEncode-Player': '1' },
@@ -196,7 +196,7 @@
     const skip = skipAt(start);
     startAt = skip ? skip.to : start;
     jumpedTo = null;
-    player.muted = false;
+    player.muted = preview && !heard;
     player.src = '/player-api/media/' + encodeURIComponent(state.videoId);
   }
 
@@ -234,7 +234,7 @@
 
   async function poll() {
     try {
-      const res = await fetch('/player-api/state', { signal: AbortSignal.timeout(4000) });
+      const res = await fetch(preview ? '/player-api/peek' + location.search : '/player-api/state', { signal: AbortSignal.timeout(4000) });
       const state = await res.json();
       latest = state;
       dress();
@@ -256,6 +256,8 @@
         paused = state.paused;
         load(state);
       }
+      // A preview of what's on stays roughly in step with it.
+      if (preview && state.follows && !player.paused && !cardUp && Math.abs(player.currentTime - state.startSeconds) > 8) player.currentTime = state.startSeconds;
       if (state.paused && !paused) { paused = true; player.pause(); }
       else if (!state.paused && paused) { paused = false; if (!cardUp) play(); }
     } catch (e) { /* server briefly unreachable: keep playing what we have */ }
@@ -295,6 +297,17 @@
         if (!seenNotices.has(notice.id)) { seenNotices.add(notice.id); notices.push(notice.text); }
       }
     } catch (e) { /* server briefly unreachable */ }
+  }
+
+  // Sound starts off in the app's preview (so it never doubles up with OBS), and in a browser tab that
+  // refuses to play it unasked. A click switches it on and off; OBS itself needs no click.
+  let heard = false;
+  if (preview) document.body.classList.add('preview');
+  if (!demo && !overlay) {
+    document.body.addEventListener('click', () => {
+      player.muted = !player.muted;
+      heard = !player.muted;
+    });
   }
 
   if (demo) {

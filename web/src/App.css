@@ -331,3 +331,5 @@ body { background: radial-gradient(900px 420px at 12% -8%, rgba(124, 58, 237, 0.
 .screen-grid figure { margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; animation: rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .screen-grid img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; cursor: pointer; transition: transform 0.2s; }
 .screen-grid img:hover { transform: scale(1.04); }
+
+.modal.preview-modal { width: min(1100px, 94vw); }

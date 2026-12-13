@@ -112,6 +112,41 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     const onAir = engine.onAir();
     res.json({ ...onAir, channelName, channelBug, look: resolveStyle(store.data.look, genreFromTitle(onAir.hold?.title ?? "")), logo: logo.current()?.version ?? null });
   });
+  /** For the preview in the app: what's on, or one video, without starting or changing anything. */
+  player.get("/peek", (req, res) => {
+    const asked = typeof req.query.video === "string" ? req.query.video : "";
+    const status = engine.status();
+    const onAir = !asked && status.current ? status.current : null;
+    const upNext = status.upNext.map((pick) => pick.id);
+    const item = store.get(asked || onAir || upNext[0] || "");
+    const playable = item && onDisk(item) ? item : undefined;
+    const following = store.get((asked ? upNext : upNext.slice(onAir ? 0 : 1)).find((id) => id !== playable?.id) ?? "");
+    const position = onAir ? status.position : 0;
+    const startedAt = Date.now() - position * 1000;
+    const { channelName, channelBug, overlayEveryMinutes } = store.data;
+    res.json({
+      videoId: playable?.id ?? null,
+      follows: !!onAir,
+      startSeconds: position,
+      title: playable?.title ?? "",
+      publishedText: playable?.publishedText ?? "",
+      ...presented(playable?.id, playable?.title ?? ""),
+      skips: playable?.skips ?? [],
+      startedAt,
+      endsAt: playable?.durationSeconds ? startedAt + playable.durationSeconds * 1000 : null,
+      next: following ? { kind: "rerun", videoId: following.id, title: following.title, at: null, ...presented(following.id, following.title) } : null,
+      channelName,
+      channelBug,
+      overlayEveryMinutes,
+      look: lookFor(playable?.id ?? null),
+      logo: logo.current()?.version ?? null,
+      hold: null,
+      countdown: null,
+      notices: [],
+      paused: false,
+      seq: 1,
+    });
+  });
   player.get("/media/:id", (req, res) => {
     const item = store.get((req.params as { id: string }).id);
     if (!item || !onDisk(item)) {

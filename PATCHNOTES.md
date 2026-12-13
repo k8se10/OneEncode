@@ -4,6 +4,7 @@
 
 ### What's New
 
+- **Preview.** Watch what the channel is showing, or any downloaded video with its graphics and skips, inside the app. It's silent until clicked and changes nothing on air.
 - **The channel plays your downloaded files.** YouTube's embedded player is gone: no ads or title bar, nothing missed at the start of a video, and instant skips. Only downloaded videos play.
 - **Skip your waiting screens.** For a downloaded stream, point out your "starting soon", break and ending screens (or upload the artwork, or let it suggest still stretches). The stream is scanned in seconds and the channel skips those parts.
 - **On-screen labels and a live overlay.** Tag reruns as Repeat, as Music (with artist and song captions) or not at all, per channel or per video. A transparent overlay for your own camera (`/player?overlay=1`) carries the logo and notices, and shows LIVE only while you are live.
