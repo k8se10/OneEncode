@@ -22,11 +22,21 @@ function setup(free = 1e12) {
   store.data.downloadFolder = folder;
   store.addOrUpdate([{ id, title: "A stream" }]);
   let description = "about me";
+  let tabs: Record<string, string[]> = {};
   const downloaded: string[][] = [];
   const converted: string[][] = [];
   const finished = { done: Promise.resolve(), cancel: () => {} };
   const tools: Tools = {
-    describe: async () => ({ channel_id: MINE, channel: "Me", description, fps: 60, height: 2160, duration: 3600, filesize_approx: 1e9 }),
+    describe: async (url) => ({
+      channel_id: MINE,
+      channel: "Me",
+      description,
+      fps: 60,
+      height: 2160,
+      duration: 3600,
+      filesize_approx: 1e9,
+      entries: (tabs[url.split("/").at(-1)!] ?? []).map((entry) => ({ id: entry, title: entry })),
+    }),
     download: (args, onLine) => {
       downloaded.push(args);
       onLine(`OEFILE|${path.join(folder, "stream.webm")}`);
@@ -40,7 +50,10 @@ function setup(free = 1e12) {
     freeBytes: () => free,
   };
   const downloads = createDownloads(store, tools);
-  return { store, downloads, downloaded, converted, describeAs: (text: string) => (description = text) };
+  return { store, downloads, downloaded, converted, describeAs: (text: string, listed: Record<string, string[]> = {}) => {
+    description = text;
+    tabs = listed;
+  } };
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -66,6 +79,15 @@ describe("downloading your own videos", () => {
     context.store.data.owners.push({ channelId: "UC" + "c".repeat(22), url: "u", name: "Second" });
     context.downloads.forget(MINE);
     expect(context.store.data.owners.map((o) => o.name)).toEqual(["Second"]);
+  });
+
+  it("imports uploads as well as past streams", async () => {
+    const context = setup();
+    await verified(context);
+    context.describeAs("", { streams: ["sssssssssss"], videos: ["vvvvvvvvvvv"] });
+    expect(await context.downloads.importStreams()).toBe(2);
+    expect(context.store.get("vvvvvvvvvvv")?.upload).toBe(true);
+    expect(context.store.get("sssssssssss")?.upload).toBeUndefined();
   });
 
   it("refuses a video from another channel", async () => {

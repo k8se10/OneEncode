@@ -76,7 +76,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   /** How a programme is tagged on screen, with a music video's title split into artist and song. */
   const presented = (videoId: string | null | undefined, title: string) => {
     const item = videoId ? store.get(videoId) : undefined;
-    const label: Label = labelFor(store.data.label, item?.label, genreOf(item));
+    const label: Label = labelFor(store.data.label, item?.label, genreOf(item), item?.upload);
     return { label, track: label === "music" ? trackOf(title) : null };
   };
 

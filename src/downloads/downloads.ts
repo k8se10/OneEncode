@@ -202,18 +202,21 @@ export function createDownloads(store: RerunStore, tools: Tools = realTools, onS
       store.data.ownerCode = null;
       store.save();
     },
-    /** Puts every proven channel's past live streams in the library. Returns how many were new. */
+    /** Puts every proven channel's past streams and uploaded videos in the library. Returns how many were new. */
     async importStreams(): Promise<number> {
       if (!store.data.owners.length) throw new Error("Prove a channel is yours first.");
-      const entries: Array<Record<string, unknown>> = [];
+      const entries: Array<Record<string, unknown> & { upload: boolean }> = [];
       let failure: unknown;
       for (const owner of store.data.owners) {
-        try {
-          const list = await tools.describe(`${owner.url}/streams`, ["--flat-playlist"]);
-          entries.push(...((list.entries as Array<Record<string, unknown>> | undefined) ?? []));
-        } catch (err) {
-          // A channel with no live streams tab mustn't stop the others.
-          failure = err;
+        for (const tab of ["streams", "videos"]) {
+          try {
+            const list = await tools.describe(`${owner.url}/${tab}`, ["--flat-playlist"]);
+            const found = (list.entries as Array<Record<string, unknown>> | undefined) ?? [];
+            entries.push(...found.map((entry) => ({ ...entry, upload: tab === "videos" })));
+          } catch (err) {
+            // A channel without one of the tabs mustn't stop the rest.
+            failure = err;
+          }
         }
       }
       if (failure && !entries.length) throw failure;
@@ -221,7 +224,8 @@ export function createDownloads(store: RerunStore, tools: Tools = realTools, onS
         const id = String(entry.id ?? "");
         // Upcoming and on-air streams can't be rerun yet.
         if (!isVideoId(id) || entry.live_status === "is_upcoming" || entry.live_status === "is_live") return [];
-        return [{ id, title: String(entry.title ?? id), durationSeconds: Math.round(Number(entry.duration) || 0), views: Number(entry.view_count) || 0 }];
+        const found = { id, title: String(entry.title ?? id), durationSeconds: Math.round(Number(entry.duration) || 0), views: Number(entry.view_count) || 0 };
+        return [entry.upload ? { ...found, upload: true } : found];
       });
       return store.addOrUpdate(videos);
     },

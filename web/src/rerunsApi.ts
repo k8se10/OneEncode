@@ -8,6 +8,7 @@ export interface RerunItem {
   fileQuality?: string;
   genre?: string;
   label?: Label;
+  upload?: boolean;
   benched?: boolean;
   skips?: Array<{ from: number; to: number; kind: ScreenKind }>;
 }

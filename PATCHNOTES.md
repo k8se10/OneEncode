@@ -4,6 +4,7 @@
 
 ### What's New
 
+- **Uploads are imported too**, not only past live streams. They play without a Repeat tag.
 - **Control what's in rotation.** Remove a video from Up next and it stays out until you put it back, or leave whole kinds out (games, music, talk and tech).
 - **Opening countdown.** After Go Live the channel shows a "Starting soon" card with a countdown (30 seconds unless you change it) before the first rerun.
 - **The channel waits for Go Live.** Nothing plays until you press it on the Channel tab, which also starts your platforms. Preview is for checking first, and stopping keeps your place.

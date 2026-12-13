@@ -256,6 +256,7 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
                 {item.file ? ` · downloaded ${item.fileQuality ?? ""}` : " · not downloaded, so it won't play"}
                 {reruns.downloads.failed[item.id] && ` · ${reruns.downloads.failed[item.id]}`}
                 {item.benched && " · out of rotation"}
+                {` · ${item.upload ? "video" : "stream"}`}
               </span>
             </div>
             {item.benched && (

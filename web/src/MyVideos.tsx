@@ -118,11 +118,11 @@ export function MyVideos({ token, reruns, run }: { token: string; reruns: RerunS
           onClick={() =>
             void slow("Importing…", async () => {
               const result = await downloadsPost(token, "/import");
-              setNotice(`Added ${result.added ?? 0} new streams.`);
+              setNotice(`Added ${result.added ?? 0} new videos.`);
             })
           }
         >
-          {busy ?? "Import my past streams"}
+          {busy ?? "Import my streams and videos"}
         </button>
         <button
           className="btn"

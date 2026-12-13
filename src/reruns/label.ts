@@ -8,9 +8,9 @@ export type Label = (typeof LABELS)[number];
 
 export const isLabel = (value: unknown): value is Label => LABELS.includes(value as Label);
 
-/** The video's own setting, else music when it's a music video, else the channel's. */
-export function labelFor(channel: Label, own: Label | undefined, genre: string | null): Label {
-  return own ?? (genre === "music" ? "music" : channel);
+/** The video's own setting, else music when it's a music video. An upload is just a video; a stream takes the channel's. */
+export function labelFor(channel: Label, own: Label | undefined, genre: string | null, upload = false): Label {
+  return own ?? (genre === "music" ? "music" : upload ? "none" : channel);
 }
 
 /** "Artist - Song (Official Video)" as its two parts; artist is empty when the title doesn't give one. */

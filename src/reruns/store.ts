@@ -22,6 +22,8 @@ export interface LibraryItem {
   genre?: string;
   /** Overrules how the channel presents this video. */
   label?: Label;
+  /** An ordinary upload; without it the video is a past live stream. */
+  upload?: boolean;
   /** Removed from rotation by the streamer: never picked again until put back. */
   benched?: boolean;
   /** Stretches showing a waiting screen. */
@@ -176,6 +178,7 @@ export function createRerunStore(filePath: string | null): RerunStore {
         if (next.durationSeconds) existing.durationSeconds = next.durationSeconds;
         if (next.views) existing.views = next.views;
         if (next.publishedText) existing.publishedText = next.publishedText;
+        if (next.upload) existing.upload = true;
       }
       store.save();
       return added;
