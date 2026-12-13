@@ -1,7 +1,7 @@
 import { Router } from "express";
 import fs from "node:fs";
 import path from "node:path";
-import jsYaml from "js-yaml";
+import * as jsYaml from "js-yaml";
 import { Document, parseDocument, type YAMLSeq } from "yaml";
 import type { z } from "zod";
 import { rootConfigSchema, legSchema, renditionSchema, encoderName, type RootConfig } from "../config/schema.js";

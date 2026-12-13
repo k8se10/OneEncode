@@ -118,8 +118,8 @@ export const rootConfigSchema = z
     encoderPriority: z.array(encoderName).min(1),
     renditions: z.array(renditionSchema).min(1),
     legs: z.array(legSchema).min(1),
-    restartPolicy: restartPolicySchema.default({}),
-    diskGuard: diskGuardSchema.default({}),
+    restartPolicy: restartPolicySchema.prefault({}),
+    diskGuard: diskGuardSchema.prefault({}),
   })
   .superRefine((config, ctx) => {
     const renditionIds = new Set<string>();

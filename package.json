@@ -31,21 +31,20 @@
   },
   "dependencies": {
     "express": "^5.2.1",
-    "js-yaml": "^4.1.0",
+    "js-yaml": "^5.6.0",
     "ws": "^8.21.3",
     "yaml": "^2.9.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@types/js-yaml": "^4.0.9",
-    "@types/node": "^22.10.2",
+    "@types/node": "^24.19.5",
     "@types/ws": "^8.18.1",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2",
+    "typescript": "^7.0.2",
     "vitest": "^4.1.10"
   },
   "main": "dist-app/main.cjs"
