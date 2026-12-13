@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+1. **Nothing else to install.** The installer now includes yt-dlp and ffprobe; downloads and channel verification failed on a PC without yt-dlp.
+
 ## v0.3.0 — Beta (2026-12-13): the desktop app and the rerun channel
 
 **Summary:** OneEncode is now a desktop app with an installer and a redesigned dashboard, and it can run a TV-style rerun channel of your own past videos that hands over to you when you go live. Multistreaming is also far harder to knock over: it waits for OBS and reconnects instead of giving up.

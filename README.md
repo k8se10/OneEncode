@@ -80,7 +80,7 @@ A local web dashboard (Express + WebSocket backend, React frontend, `127.0.0.1`-
 
 ## Requirements
 
-**Installed app** (`OneEncode-Setup-<version>.exe` from [Releases](https://github.com/k8se10/OneEncode/releases)): Windows. FFmpeg and MediaMTX are included (see [License](#license)). Downloading videos for the rerun channel also needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed.
+**Installed app** (`OneEncode-Setup-<version>.exe` from [Releases](https://github.com/k8se10/OneEncode/releases)): Windows. Everything it needs is included: FFmpeg, MediaMTX and yt-dlp (see [License](#license)). OBS is the one thing you install yourself.
 
 **Running from source** (`npm run dev`):
 - Windows
@@ -164,6 +164,7 @@ Source-available under a custom license — see [`LICENSE`](./LICENSE). Free to 
 
 **Third-party components — not bundled in the git repo itself, but bundled into the installer** (`npm run package:win`):
 - Node packages built into the app: their notices are in `THIRD-PARTY-NOTICES.txt` in the install folder.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp): downloads for the rerun channel. The released executable is GPLv3+; its notices ship with it.
 - [Electron](https://www.electronjs.org/) (MIT License) — the desktop window and runtime; its license files ship in the install folder.
 - [MediaMTX](https://github.com/bluenviron/mediamtx) (MIT License) — the local relay server. Permissive license, no redistribution concerns; bundled as-is with its license file alongside it.
 - [FFmpeg](https://ffmpeg.org/) — license depends on build configuration; a release build compiled with `--enable-gpl` (needed for the `libx264`/`libx265` CPU fallback encoders) is GPLv3. The installer includes the GPL license text (`ffmpeg-GPL-3.0.txt`) and a source-availability notice (FFmpeg's own source is always public upstream) alongside the binary. OneEncode invokes ffmpeg as a separate child process, not as a linked library, so this doesn't affect OneEncode's own license.

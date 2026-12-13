@@ -27,6 +27,7 @@ AGENTS.md
 
 # Vendored third-party binaries fetched by setup scripts
 tools/mediamtx/
+tools/yt-dlp/
 
 # Web dashboard build output
 web/dist/

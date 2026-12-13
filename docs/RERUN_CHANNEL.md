@@ -27,7 +27,7 @@ For your live shows you can add a second Browser source over your camera: `http:
 
 The channel plays **files on this PC**. A video that isn't downloaded stays in the library but never plays.
 
-Downloading needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed and on your `PATH` (the official `yt-dlp.exe`, or `pip install -U "yt-dlp[default]"`). Keep it up to date, as YouTube changes often.
+The installed app includes [yt-dlp](https://github.com/yt-dlp/yt-dlp), which does the downloading. Run from source, put `yt-dlp.exe` in `tools\yt-dlp` or on your `PATH`.
 
 > **Downloading is against YouTube's terms**, including for your own videos, and could put your channel at risk. OneEncode shows this notice and asks you to accept it before the first download.
 

@@ -17,6 +17,9 @@ extraResources:
   - from: tools/mediamtx
     to: app-files/tools/mediamtx
     filter: [mediamtx.exe, LICENSE]
+  - from: tools/yt-dlp
+    to: app-files/tools/yt-dlp
+    filter: [yt-dlp.exe, LICENSE.txt, THIRD_PARTY_LICENSES.txt]
   - from: config
     to: app-files/config
     filter: [mediamtx.yml, platformProfiles.yaml, legs.default.yaml]

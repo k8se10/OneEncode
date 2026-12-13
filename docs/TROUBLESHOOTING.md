@@ -23,7 +23,7 @@ Tick **Control audio via OBS** on the Browser source, then check it in OBS's aud
 
 ## Rerun channel: downloads fail
 
-Update yt-dlp (`yt-dlp -U`, or `pip install -U "yt-dlp[default]"`) and check it runs from a new terminal. Only public and unlisted videos of a verified channel can be downloaded.
+YouTube changes often, and an older downloader stops working. Install the latest OneEncode, which carries the current yt-dlp. Only public and unlisted videos of a verified channel can be downloaded.
 
 ## Rerun channel: dropped frames on some videos
 

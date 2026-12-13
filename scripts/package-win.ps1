@@ -81,6 +81,38 @@ This bundling is not an endorsement by or affiliation with the FFmpeg
 project.
 "@ | Set-Content -Path "$ffmpegDir/ffmpeg-LICENSE.txt"
 
+# ffprobe comes with the same ffmpeg build; yt-dlp uses both.
+$ffprobePath = Join-Path (Split-Path $FfmpegPath) "ffprobe.exe"
+if (-not (Test-Path $ffprobePath)) { throw "No ffprobe.exe beside ffmpeg at $ffprobePath." }
+Copy-Item -Path $ffprobePath -Destination "$ffmpegDir/ffprobe.exe" -Force
+
+# The downloader: the latest official release each build, as YouTube changes often.
+$ytdlpDir = "tools/yt-dlp"
+New-Item -ItemType Directory -Force -Path $ytdlpDir | Out-Null
+$release = Invoke-RestMethod "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest" -Headers @{ "User-Agent" = "oneencode-build" }
+$base = "https://github.com/yt-dlp/yt-dlp/releases/download/$($release.tag_name)"
+Invoke-WebRequest "$base/yt-dlp.exe" -OutFile "$ytdlpDir/yt-dlp.exe"
+$sums = (Invoke-WebRequest "$base/SHA2-256SUMS").Content
+if ($sums -is [byte[]]) { $sums = [Text.Encoding]::ASCII.GetString($sums) }
+$expected = ($sums -split "`n" | Where-Object { $_ -match "\syt-dlp\.exe\s*$" }) -split "\s+" | Select-Object -First 1
+$actual = (Get-FileHash "$ytdlpDir/yt-dlp.exe" -Algorithm SHA256).Hash
+if (-not $expected -or $actual -ne $expected) {
+    Remove-Item "$ytdlpDir/yt-dlp.exe"
+    throw "yt-dlp.exe doesn't match its published checksum."
+}
+$source = "https://raw.githubusercontent.com/yt-dlp/yt-dlp/$($release.tag_name)"
+Invoke-WebRequest "$source/THIRD_PARTY_LICENSES.txt" -OutFile "$ytdlpDir/THIRD_PARTY_LICENSES.txt"
+@"
+yt-dlp $($release.tag_name), unmodified, from https://github.com/yt-dlp/yt-dlp
+
+yt-dlp itself is released into the public domain (Unlicense). Its released
+Windows executable includes GPLv3+ components, so that file is distributed
+under the GPL version 3 (text: ffmpeg-GPL-3.0.txt in the app folder). Source:
+https://github.com/yt-dlp/yt-dlp/tree/$($release.tag_name)
+The licences of what it bundles are in THIRD_PARTY_LICENSES.txt beside this file.
+"@ | Set-Content -Path "$ytdlpDir/LICENSE.txt"
+Write-Host "  yt-dlp $($release.tag_name), checksum verified"
+
 # The licences the bundle has to carry.
 $gpl = Join-Path (Split-Path (Split-Path $FfmpegPath)) 'LICENSE'
 if (-not (Test-Path $gpl)) { throw "No licence file beside ffmpeg at $gpl; a GPL build can't ship without it." }
@@ -94,7 +126,7 @@ Assert-Ok "electron-builder"
 
 # Check the bundle actually holds everything the app looks for at runtime.
 $files = "dist-release/win-unpacked/resources/app-files"
-$required = "ffmpeg.exe", "ffmpeg-LICENSE.txt", "ffmpeg-GPL-3.0.txt", "THIRD-PARTY-NOTICES.txt", "LICENSE", "tools/mediamtx/mediamtx.exe", "tools/mediamtx/LICENSE",
+$required = "ffmpeg.exe", "ffprobe.exe", "tools/yt-dlp/yt-dlp.exe", "tools/yt-dlp/LICENSE.txt", "ffmpeg-LICENSE.txt", "ffmpeg-GPL-3.0.txt", "THIRD-PARTY-NOTICES.txt", "LICENSE", "tools/mediamtx/mediamtx.exe", "tools/mediamtx/LICENSE",
     "web/dist/index.html", "web/dist/player.html", "config/mediamtx.yml", "config/platformProfiles.yaml", "config/legs.default.yaml"
 $missing = $required | Where-Object { -not (Test-Path "$files/$_") }
 if ($missing) { throw "The installer is missing: $($missing -join ', ')" }
