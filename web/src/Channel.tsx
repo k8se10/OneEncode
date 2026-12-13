@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { addReruns, fetchReruns, removeLogo, rerunAction, rerunItemAction, saveRerunSettings, uploadLogo, type RerunStatus } from "./rerunsApi";
+import { acceptTerms, addReruns, fetchReruns, removeLogo, rerunAction, rerunItemAction, saveRerunSettings, uploadLogo, type RerunStatus } from "./rerunsApi";
 import { LiveControls, Schedule } from "./Schedule";
 
 export function useReruns(token: string) {
@@ -30,6 +30,26 @@ function clockTime(seconds: number): string {
 /** The player page on this same server. "localhost" because YouTube's embed expects a real host name. */
 const playerUrl = () => `http://localhost:${location.port || "4771"}/player`;
 
+function Notice({ terms, onAccept }: { terms: RerunStatus["terms"]; onAccept: () => void }) {
+  const [agreed, setAgreed] = useState(false);
+  return (
+    <section className="panel stack narrow live-panel">
+      <h2>{terms.title}</h2>
+      {terms.points.map((point) => (
+        <p key={point}>{point}</p>
+      ))}
+      <label>
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> {terms.agreement}
+      </label>
+      <div className="actions">
+        <button className="btn primary" disabled={!agreed} onClick={onAccept}>
+          Accept and continue
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function Channel({ token }: { token: string }) {
   const { reruns, refresh } = useReruns(token);
   const [links, setLinks] = useState("");
@@ -51,6 +71,15 @@ export function Channel({ token }: { token: string }) {
     }
     await refresh();
   };
+
+  if (!reruns.terms.accepted) {
+    return (
+      <div className="stack">
+        {error && <div className="alert">{error}</div>}
+        <Notice terms={reruns.terms} onAccept={() => void run(() => acceptTerms(token, reruns.terms.version))} />
+      </div>
+    );
+  }
 
   const add = () =>
     run(async () => {

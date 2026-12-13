@@ -27,6 +27,7 @@ export interface SlotDraft {
 }
 
 export interface RerunStatus {
+  terms: { version: number; accepted: boolean; title: string; points: string[]; agreement: string };
   phase: "idle" | "loading" | "playing" | "paused";
   current: string | null;
   position: number;
@@ -90,6 +91,10 @@ export const slotAction = async (token: string, id: string, action: "remove" | "
 
 export const liveAction = async (token: string, action: "start" | "end"): Promise<void> => {
   await request(token, `/live/${action}`);
+};
+
+export const acceptTerms = async (token: string, version: number): Promise<void> => {
+  await request(token, "/accept", { version });
 };
 
 export const removeLogo = async (token: string): Promise<void> => {

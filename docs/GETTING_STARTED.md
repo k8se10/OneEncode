@@ -177,6 +177,8 @@ While a broadcast is on, platforms reconnect by themselves, including when OBS s
 
 Play your past streams while you are away.
 
+**Read this first.** The channel draws graphics over YouTube's embedded player and starts each video muted behind a title card. YouTube's terms for embedded players do not allow this, so using it could put your accounts at risk, including suspension or loss of monetisation. The app asks you to accept that before the channel runs, and you use it at your own risk.
+
 1. Open the **Channel** tab and paste YouTube links to your past streams, one per line.
 2. In OBS, add a **Browser** source, set it to 1920x1080, and use `http://localhost:4771/player`. Tick **Control audio via OBS** so you can hear and mix it.
 3. The channel starts as soon as OBS shows the source. Stream from OBS as usual.

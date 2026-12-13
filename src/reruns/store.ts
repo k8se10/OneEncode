@@ -40,6 +40,8 @@ export interface RerunData {
   interrupted: { id: string; position: number } | null;
   /** Rerun slots that came due during a live show. */
   delayed: string[];
+  /** The streamer's acceptance of the channel's risk notice; see terms.ts. */
+  acceptedTerms: { version: number; at: string } | null;
 }
 
 const MAX_HISTORY = 5000;
@@ -61,6 +63,7 @@ function empty(): RerunData {
     hold: null,
     interrupted: null,
     delayed: [],
+    acceptedTerms: null,
   };
 }
 

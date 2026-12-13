@@ -3,6 +3,7 @@ import express, { Router, type Request, type Response, type NextFunction } from 
 import { createEngine, type PlayerEvent, type SlotInput } from "./engine.js";
 import { createLogoStore, MAX_LOGO_BYTES } from "./logo.js";
 import { createRerunStore } from "./store.js";
+import { TERMS, TERMS_VERSION } from "./terms.js";
 import { fetchTitle, parseVideoIds } from "./youtube.js";
 
 const PLAYER_EVENTS: PlayerEvent[] = ["playing", "progress", "duration", "ended", "error"];
@@ -46,12 +47,22 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   const logo = createLogoStore(path.resolve(process.cwd(), "state"));
   const store = createRerunStore(dataFile);
   const engine = createEngine(store);
-  const ticker = setInterval(() => engine.tick(), 1000);
+  /** Nothing plays, is scheduled or can be changed until the current risk notice is accepted. */
+  const accepted = () => store.data.acceptedTerms?.version === TERMS_VERSION;
+  const ticker = setInterval(() => {
+    if (accepted()) engine.tick();
+  }, 1000);
   ticker.unref();
 
   const player = Router();
   player.use(localPlayerOnly);
   player.get("/state", (_req, res) => {
+    if (!accepted()) {
+      // A plain stand-by card, without starting anything.
+      const { channelName, channelBug } = store.data;
+      res.json({ seq: 0, videoId: null, channelName, channelBug, overlayEveryMinutes: 0, hold: null, countdown: null, notices: [], logo: null });
+      return;
+    }
     res.json({ ...engine.snapshot(), logo: logo.current()?.version ?? null });
   });
   player.get("/logo", (_req, res) => {
@@ -63,6 +74,10 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     res.type(current.type).set("X-Content-Type-Options", "nosniff").sendFile(current.file);
   });
   player.post("/event", (req, res) => {
+    if (!accepted()) {
+      res.sendStatus(403);
+      return;
+    }
     const { seq, type, value } = (req.body ?? {}) as { seq?: unknown; type?: unknown; value?: unknown };
     if (typeof seq !== "number" || !PLAYER_EVENTS.includes(type as PlayerEvent)) {
       res.sendStatus(400);
@@ -85,6 +100,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   control.get("/", (_req, res) => {
     res.json({
       ...engine.status(),
+      terms: { ...TERMS, version: TERMS_VERSION, accepted: accepted() },
       queue: store.data.queue,
       items: store.data.items,
       overlayEveryMinutes: store.data.overlayEveryMinutes,
@@ -93,6 +109,23 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       logo: logo.current()?.version ?? null,
     });
   });
+  control.post("/accept", (req, res) => {
+    // The version read must be the version agreed to.
+    if (req.body?.version !== TERMS_VERSION) {
+      res.status(409).json({ error: "The notice has changed. Reload and read it again." });
+      return;
+    }
+    store.data.acceptedTerms = { version: TERMS_VERSION, at: new Date().toISOString() };
+    store.save();
+    console.log(`[oneencode] reruns: risk notice version ${TERMS_VERSION} accepted`);
+    res.json({ ok: true });
+  });
+  // Everything below changes the channel.
+  control.use((req, res, next) => {
+    if (req.method === "GET" || accepted()) next();
+    else res.status(403).json({ error: "Accept the rerun channel notice first." });
+  });
+
   control.post("/add", (req, res) => {
     const ids = parseVideoIds(String(req.body?.text ?? "")).slice(0, MAX_ADD);
     if (!ids.length) {
