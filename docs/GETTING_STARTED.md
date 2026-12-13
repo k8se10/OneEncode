@@ -6,7 +6,7 @@ For the full config schema, rendition/leg reference, and encoder details, see [`
 
 ## 1. Prerequisites
 
-**If you downloaded a standalone release build** (a folder with `oneencode.exe` in it, produced by `npm run package:win`), you can skip this whole section — FFmpeg, MediaMTX, and Node itself are all bundled in that folder already. Just go to the folder and run `oneencode.exe`; the rest of this tutorial (from step 3 onward) still applies for configuring it.
+**If you used the installer** (`OneEncode-Setup-<version>.exe`), skip to step 3 onward: everything is included. OneEncode opens its own window; closing it leaves it running in the tray, and **Quit** is on the tray icon's menu. Settings live in `%APPDATA%\OneEncode\data` (tray menu, **Open settings folder**). On first launch it offers to copy your settings from an older OneEncode folder.
 
 **If you're running from source** (`npm run dev`), you need:
 
@@ -32,7 +32,7 @@ For the full config schema, rendition/leg reference, and encoder details, see [`
   2. Extract `mediamtx.exe` into `tools/mediamtx/mediamtx.exe` in this repo (create the folder if it doesn't exist).
   3. That's it — `config/mediamtx.yml` (already committed in this repo) configures it; you don't need to touch MediaMTX's own config yourself.
 
-If you'd rather build the standalone package yourself instead of continuing with the source path below, run `npm run package:win` from a working dev setup (i.e. after finishing this prerequisites section) — it produces a `dist-release/OneEncode/` folder with `oneencode.exe` and every dependency (Node, FFmpeg, MediaMTX) bundled in, ready to copy to another machine.
+To build the installer yourself, finish this section and `npm install`, then run `npm run package:win`. It writes `dist-release/OneEncode-Setup-<version>.exe`.
 
 ## 2. Clone and install
 
@@ -162,16 +162,35 @@ ONEENCODE_TWITCH_MAIN_URL: "rtmp://live.twitch.tv/app/YOUR_STREAM_KEY"
 
 Either way, **the change applies automatically within about a second** — config hot-reloads, no restart needed. Adding a leg on an already-running rendition doesn't touch anything else already streaming. See `docs/CONFIGURATION.md` for exactly what a given kind of edit does and doesn't restart.
 
-### The broadcast-arm safety gate
+### Going live
 
-This is important: **`rtmp-push` legs never start automatically, even if `enabled: true`.** On every orchestrator startup — and after any hot-reloaded edit to that leg, even if it was already live — they sit in a `staged` state until you take two deliberate actions in the dashboard:
+**Nothing reaches a real platform until you say so**, even with `enabled: true`. On every start, platforms show **Ready**. Press **Go Live** on the home screen, check the list of destinations in the confirmation, and confirm. **End broadcast** stops them all.
 
-1. Click **"Arm for broadcast"** (the banner at the top of the dashboard) — a global switch, off by default on every restart.
-2. Click **"Go Live"** on the specific leg you want to actually push.
-
-Nothing reaches a real platform until both are true. This exists specifically so a config with real, `enabled: true` platform legs can never accidentally start broadcasting the moment you launch the orchestrator — you always have to explicitly say "go" twice. Disarming broadcasting also immediately stops every currently-live `rtmp-push` leg, so it doubles as a kill switch. `local-file` legs are unaffected by any of this and always auto-start, since they have no external side effect.
+While a broadcast is on, platforms reconnect by themselves, including when OBS stops and starts again. Editing a platform's settings stops that platform until you start it again. Local recording isn't affected by any of this.
 
 ## What's next
 
 - [`docs/CONFIGURATION.md`](./CONFIGURATION.md) — full rendition/leg schema, encoder selection and NVENC session limits, rendition dedup, and per-platform notes.
 - [`docs/TROUBLESHOOTING.md`](./TROUBLESHOOTING.md) — common problems and their fixes.
+
+## Rerun channel
+
+Play your past streams while you are away.
+
+The channel plays files downloaded to this PC (see **Downloading your own streams** below), not YouTube's player.
+
+1. Open the **Channel** tab, then import and download some of your past streams.
+2. In OBS, add a **Browser** source, set it to 1920x1080, and use `http://localhost:4771/player`. Tick **Control audio via OBS** so you can hear and mix it.
+3. The channel starts as soon as OBS shows the source. Stream from OBS as usual.
+
+A video that isn't downloaded stays in the library but doesn't play. The player only works on the same PC as OneEncode for now.
+
+### Downloading your own streams
+
+Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed and on your PATH; keep it up to date, as YouTube changes often.
+
+1. On the **Channel** tab, press **Get a code**, add it to your YouTube channel description, then verify your channel. You never sign in.
+2. **Import my past streams** fills the library.
+3. Choose a quality, frame rate and folder, then **Download**. A 30 fps setting converts 60 fps streams after downloading.
+
+Only the verified channel's public and unlisted videos can be downloaded. The channel plays these files.

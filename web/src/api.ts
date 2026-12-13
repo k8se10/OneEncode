@@ -38,6 +38,11 @@ export interface StatusResponse {
   encode: EncodeStatus;
   broadcastArmed: boolean;
   usingDefaultConfig: boolean;
+  problems: string[];
+  /** Where OBS should stream to. */
+  ingestUrl: string;
+  /** MediaMTX's own player page for what OBS is sending. */
+  previewUrl: string;
 }
 
 const TOKEN_KEY = "oneencode-ui-token";

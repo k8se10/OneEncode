@@ -25,8 +25,12 @@ OneEncode decodes the source once and splits the decoded frames into per-renditi
 - **Hot-reload, non-destructively** — edit `config/legs.local.yaml` by hand or through the dashboard and it applies automatically within about a second, restarting only what actually needs it (never the whole app). Dashboard writes edit the specific item you touched in place, so hand-added comments elsewhere in the file survive; every write is atomic. An `rtmp-push` leg always lands staged after any edit, even if it was live — never a silent auto-resumed broadcast.
 - **Manual broadcast-arm safety gate** — every destination leg that pushes to a real platform starts staged, not running, even if enabled in config. Nothing reaches a real platform until you arm broadcasting and hit "Go Live" on that leg. Disarming immediately stops every live push.
 - **Structured, size-bounded logging** — both the JSON-Lines event log and the always-on console mirror rotate past a size cap and prune old files, so a long-running install's `logs/` directory doesn't grow without bound.
-- **Standalone, click-and-run Windows release** — `npm run package:win` produces a folder with `oneencode.exe` plus every runtime dependency bundled alongside it (Node itself, the built dashboard, MediaMTX, and FFmpeg) — nothing to install on the target machine.
+- **Desktop app with an installer** — OneEncode runs in its own window with a tray icon; closing the window leaves your streams running. The installer carries the dashboard, MediaMTX and FFmpeg, so the target PC needs nothing else.
 - **Zero-config first run** — no `config/legs.local.yaml` yet? A safe default (one local-file leg, no real credentials needed) is generated automatically so the app starts and proves the pipeline works, with a dashboard banner pointing you at real setup.
+
+## Rerun channel
+
+The channel plays your past streams from files OneEncode has downloaded for you, with its own graphics, schedule and live handover. Downloading needs [yt-dlp](https://github.com/yt-dlp/yt-dlp), is limited to a channel you prove is yours, and is not allowed by YouTube's terms: OneEncode asks you to accept that risk first.
 
 ## How it fits together
 
@@ -53,7 +57,7 @@ A local web dashboard (Express + WebSocket backend, React frontend, `127.0.0.1`-
 
 ## Requirements
 
-**Standalone release build** (`npm run package:win`, or a downloaded release .exe): just Windows. FFmpeg, MediaMTX, and Node itself are all bundled — click `oneencode.exe` and go, nothing else to install (see [Licensing](#license) for what that bundling means for each dependency's own license).
+**Installed app** (`OneEncode-Setup-<version>.exe`): just Windows. FFmpeg and MediaMTX are included (see [Licensing](#license) for what that bundling means for each dependency's own license).
 
 **Running from source** (`npm run dev`):
 - Windows
@@ -65,7 +69,7 @@ Either way: an NVIDIA and/or AMD GPU for hardware-accelerated encode; falls back
 
 ## Quick start
 
-Using a standalone release build instead? Skip straight to unzipping it and running `oneencode.exe` — no config to copy first, see below. Everything below is for running from source.
+Using the installer instead? Run it and OneEncode opens with a setup guide. The installer is unsigned, so Windows SmartScreen asks you to confirm the first time (More info, then Run anyway). Settings and recordings survive updates and uninstalls. Everything below is for running from source.
 
 ```bash
 npm install
@@ -125,6 +129,7 @@ OneEncode runs entirely on your own machine(s) — there's no third-party servic
 ## Development
 
 ```bash
+npm run app                # open the desktop app from source
 npm test                   # vitest unit suite
 npm run bench:baseline     # naive per-destination baseline benchmark
 npm run bench:oneencode    # single-decode/dedup design benchmark
@@ -134,8 +139,9 @@ npm run bench:oneencode    # single-decode/dedup design benchmark
 
 Source-available under a custom license — see [`LICENSE`](./LICENSE). Free to use, modify, and fork; the source may never be sold, paywalled, or otherwise charged for by anyone but the copyright holder. This does not meet the OSI's formal "open source" definition (which forbids restricting commercial use) — "source-available" is the accurate term here. Distribution must retain attribution and a link back to this repository. Using OneEncode to push to any platform still requires your own account and agreement to that platform's own terms — no rights to any third-party platform's trademarks/APIs/services are granted by this license.
 
-**Third-party components — not bundled in the git repo itself, but bundled into standalone release builds** (`npm run package:win`) for a click-and-run install:
+**Third-party components — not bundled in the git repo itself, but bundled into the installer** (`npm run package:win`):
+- [Electron](https://www.electronjs.org/) (MIT License) — the desktop window and runtime; its license files ship in the install folder.
 - [MediaMTX](https://github.com/bluenviron/mediamtx) (MIT License) — the local relay server. Permissive license, no redistribution concerns; bundled as-is with its license file alongside it.
-- [FFmpeg](https://ffmpeg.org/) — license depends on build configuration; a release build compiled with `--enable-gpl` (needed for the `libx264`/`libx265` CPU fallback encoders) is GPLv3. Bundled release builds include the GPL license text and a source-availability notice (FFmpeg's own source is always public upstream) alongside the binary. OneEncode invokes ffmpeg as a separate child process, not as a linked library, so this doesn't affect OneEncode's own license.
+- [FFmpeg](https://ffmpeg.org/) — license depends on build configuration; a release build compiled with `--enable-gpl` (needed for the `libx264`/`libx265` CPU fallback encoders) is GPLv3. The installer includes the GPL license text and a source-availability notice (FFmpeg's own source is always public upstream) alongside the binary. OneEncode invokes ffmpeg as a separate child process, not as a linked library, so this doesn't affect OneEncode's own license.
 
-Both are required external dependencies when running from source (`npm run dev`) — see [Requirements](#requirements).
+MediaMTX and FFmpeg are required external dependencies when running from source (`npm run dev`) — see [Requirements](#requirements).

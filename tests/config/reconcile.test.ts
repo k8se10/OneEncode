@@ -27,6 +27,7 @@ const baseConfig: RootConfig = {
   legs: [
     { id: "leg1", enabled: true, renditionId: "r1", priority: 0, type: "local-file", outputDir: "recordings", filenamePattern: "archive_{timestamp}.mp4" },
   ],
+  diskGuard: { warnFreeGb: 20, stopFreeGb: 5, deleteOldRecordings: false },
   restartPolicy: { maxRestartsPerHour: 5, backoffInitialMs: 2000, backoffMaxMs: 60000 },
 };
 

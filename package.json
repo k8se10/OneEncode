@@ -24,24 +24,28 @@
     "web:install": "cd web && npm install",
     "web:build": "cd web && npm run build",
     "web:dev": "cd web && npm run dev",
-    "package:win": "pwsh -File scripts/package-win.ps1"
+    "package:win": "pwsh -File scripts/package-win.ps1",
+    "app:bundle": "esbuild electron/main.ts --bundle --platform=node --target=node22 --format=cjs --external:electron --external:bufferutil --external:utf-8-validate --outfile=dist-app/main.cjs",
+    "app:build": "npm run web:build && npm run app:bundle",
+    "app": "npm run app:build && electron ."
   },
   "dependencies": {
     "express": "^5.2.1",
-    "js-yaml": "^4.1.0",
+    "js-yaml": "^5.6.0",
     "ws": "^8.21.3",
     "yaml": "^2.9.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@types/js-yaml": "^4.0.9",
-    "@types/node": "^22.10.2",
+    "@types/node": "^24.19.5",
     "@types/ws": "^8.18.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
-    "postject": "^1.0.0-alpha.6",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2",
+    "typescript": "^7.0.2",
     "vitest": "^4.1.10"
-  }
+  },
+  "main": "dist-app/main.cjs"
 }

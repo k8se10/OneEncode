@@ -8,8 +8,10 @@ import { loadOrCreateUiToken, requireUiToken, isValidUiTokenQuery } from "./auth
 import { createApiRouter } from "./api.js";
 import { createConfigApiRouter } from "./configApi.js";
 import { LiveStateTracker } from "./liveState.js";
+import { startReruns } from "../reruns/routes.js";
+import { resourcePath } from "../paths.js";
 
-const WEB_DIST_DIR = path.resolve(process.cwd(), "web/dist");
+const WEB_DIST_DIR = resourcePath("web/dist");
 
 export interface UiServerHandle {
   port: number;
@@ -27,7 +29,7 @@ export interface UiServerHandle {
  */
 export function startUiServer(
   pipeline: RunningPipeline,
-  options: { port?: number; usingDefaultConfig?: boolean } = {},
+  options: { port?: number; usingDefaultConfig?: boolean; onListening?: () => void; onListenError?: (message: string) => void } = {},
 ): UiServerHandle {
   const port = options.port ?? 4771;
   const token = loadOrCreateUiToken();
@@ -40,11 +42,18 @@ export function startUiServer(
   });
   liveState.start();
 
+  const reruns = startReruns();
+
   const app = express();
   app.use(express.json());
 
+  // The page OBS loads for the rerun channel. No token: see reruns/routes.ts.
+  app.use("/player-api", reruns.player);
+  app.get("/player", (_req, res) => res.sendFile(path.join(WEB_DIST_DIR, "player.html")));
+
   app.use("/api", requireUiToken(token), createApiRouter(pipeline, liveState, { usingDefaultConfig: options.usingDefaultConfig }));
   app.use("/api/config", requireUiToken(token), createConfigApiRouter());
+  app.use("/api/reruns", requireUiToken(token), reruns.control);
 
   if (fs.existsSync(WEB_DIST_DIR)) {
     app.use(express.static(WEB_DIST_DIR));
@@ -69,8 +78,20 @@ export function startUiServer(
     ws.on("close", () => sockets.delete(ws));
   });
 
+  const onListenError = (err: NodeJS.ErrnoException) => {
+    const message =
+      err.code === "EADDRINUSE"
+        ? `Port ${port} is already in use — OneEncode is probably already running.`
+        : `The dashboard could not start: ${err.message}`;
+    options.onListenError?.(message);
+  };
+  server.on("error", onListenError);
+  // ws re-emits the HTTP server's errors; without a listener that alone is fatal.
+  wss.on("error", () => {});
+
   server.listen(port, "127.0.0.1", () => {
     console.log(`[oneencode-ui] dashboard listening on http://127.0.0.1:${port} (token required — see state/ui-token.txt)`);
+    options.onListening?.();
   });
 
   return {
@@ -78,6 +99,7 @@ export function startUiServer(
     token,
     close: () => {
       liveState.stop();
+      reruns.close();
       for (const ws of sockets) ws.close();
       wss.close();
       server.close();

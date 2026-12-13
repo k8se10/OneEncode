@@ -256,10 +256,26 @@ restartPolicy:
   doesn't set its own `encoderPreference` explicitly. (In practice, always
   set `encoderPreference` per-rendition — the dashboard always does.)
 - **`restartPolicy`** — applies uniformly to every leg and to the combined
-  encode process. `maxRestartsPerHour` is a rolling-hour cap past which a
-  leg is marked permanently failed and surfaced loudly rather than looping
-  forever; backoff is exponential between `backoffInitialMs` and
-  `backoffMaxMs`.
+  encode process. Nothing is ever given up on: backoff is exponential between
+  `backoffInitialMs` and `backoffMaxMs`, and `maxRestartsPerHour` is the point
+  at which a leg is shown as **problem** while it keeps retrying. Waiting for
+  OBS is not a restart and never counts.
+
+## Disk space (`diskGuard`)
+
+Optional; these are the defaults.
+
+```yaml
+diskGuard:
+  warnFreeGb: 20             # warn on the dashboard below this
+  stopFreeGb: 5              # stop local recordings below this
+  deleteOldRecordings: false # true: delete a leg's oldest recordings to stay above warnFreeGb
+```
+
+Only local recordings are affected; live destinations keep running. A stopped
+recording resumes by itself once free space reaches twice `stopFreeGb`.
+Deletion only ever touches files named by that leg's own `filenamePattern`
+(which must contain `{timestamp}`), and always keeps the newest one.
 
 ## Encoder selection and the NVENC session ceiling
 

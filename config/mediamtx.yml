@@ -25,8 +25,12 @@ rtmpAddress: :1935
 # Not needed for this project's RTMP-only relay use case — disabled to keep
 # the listener surface minimal (this binds to a local port either way, but
 # no reason to open protocols we don't use).
+# HLS feeds the dashboard's preview of what OBS is sending. Local-only, and
+# only muxed while someone is actually watching.
+hls: yes
+hlsAddress: 127.0.0.1:8888
+
 rtsp: no
-hls: no
 webrtc: no
 srt: no
 api: no

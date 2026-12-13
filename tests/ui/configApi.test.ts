@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import http from "node:http";
 import path from "node:path";
-import yaml from "js-yaml";
+import * as yaml from "js-yaml";
 
 // Computed the same way configApi.ts computes them (path.resolve(process.cwd(), ...))
 // so the in-memory mock keys always match regardless of where tests run from.

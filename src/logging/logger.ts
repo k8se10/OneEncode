@@ -24,9 +24,16 @@ export type LogEvent =
       spawnError?: string;
     }
   | { event: "leg_restart"; legId: string; attemptNumber: number; backoffMs: number; reason: string }
-  | { event: "leg_failed_permanent"; legId: string; totalRestarts: number; lastExitCode: number | null }
+  | { event: "leg_unstable"; legId: string; restartsLastHour: number }
   | { event: "encoder_fallback"; legId: string; requestedEncoder: string; actualEncoder: string; reason: string }
   | { event: "config_validation_error"; message: string };
+
+let warnedLogWrite = false;
+function warnLogWriteFailed(err: unknown): void {
+  if (warnedLogWrite) return;
+  warnedLogWrite = true;
+  console.error(`[oneencode] can't write to the log file (${err instanceof Error ? err.message : String(err)}) — carrying on without it`);
+}
 
 /**
  * Structured, append-only JSON-Lines logger. Every write goes through
@@ -42,9 +49,14 @@ export function logEvent(entry: LogEvent): void {
   };
   const line = JSON.stringify(record) + "\n";
   const today = new Date().toISOString().slice(0, 10);
-  appendRotatingLog(`oneencode-${today}`, ".jsonl", line);
+  try {
+    appendRotatingLog(`oneencode-${today}`, ".jsonl", line);
+  } catch (err) {
+    // A full or unwritable disk must never take the streams down with it.
+    warnLogWriteFailed(err);
+  }
 
-  const isLoud = entry.event === "leg_failed_permanent" || entry.event === "config_validation_error";
+  const isLoud = entry.event === "leg_unstable" || entry.event === "config_validation_error";
   if (isLoud) {
     console.error(`[oneencode] ${JSON.stringify(record)}`);
   } else {

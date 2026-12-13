@@ -1,11 +1,9 @@
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { loadConfig, ConfigError } from "./config/load.js";
-import { watchConfigForHotReload } from "./config/watcher.js";
+import { keepRunningThroughErrors, startOneEncode, type RunningApp } from "./app.js";
+import { ConfigError } from "./config/load.js";
 import { logEvent } from "./logging/logger.js";
 import { mirrorConsoleToFile } from "./logging/consoleMirror.js";
-import { startPipeline } from "./pipeline.js";
-import { startUiServer } from "./ui/server.js";
 
 // First thing, before anything else can log — every console.log/warn/error
 // call for the rest of this process's lifetime now also lands in
@@ -53,59 +51,48 @@ function openBrowser(url: string): void {
 }
 
 /**
- * Orchestrator entrypoint. Pipeline-building logic lives in src/pipeline.ts
- * (shared with scripts/benchOneEncode.ts) — this file is just startup,
- * config-error handling, and graceful shutdown wiring.
+ * A double-clicked exe closes its console the moment the process exits, taking
+ * the reason with it. Keep it open until the user has had a chance to read it.
+ */
+function holdThenExit(message: string): void {
+  console.error(`\n[oneencode] ${message}`);
+  if (!process.stdin.isTTY) process.exit(1);
+  console.error("\nPress Enter to close this window.");
+  process.stdin.resume();
+  process.stdin.once("data", () => process.exit(1));
+}
+
+keepRunningThroughErrors();
+
+/**
+ * Command-line entrypoint: startup lives in app.ts (shared with the desktop
+ * app), this file is the console's error handling and Ctrl+C.
  */
 async function main(): Promise<void> {
-  let loaded: ReturnType<typeof loadConfig>;
+  let running: RunningApp;
   try {
-    loaded = loadConfig();
+    running = await startOneEncode({
+      onListening: () => openBrowser(running.url),
+      onListenError: holdThenExit,
+    });
   } catch (err) {
-    if (err instanceof ConfigError) {
-      logEvent({ event: "config_validation_error", message: err.message });
-      process.exit(1);
-    }
-    throw err;
+    if (!(err instanceof ConfigError)) throw err;
+    logEvent({ event: "config_validation_error", message: err.message });
+    holdThenExit(`Your settings file has a problem, so OneEncode can't start:\n${err.message}`);
+    return;
   }
-  const { config, destinations, usingDefaultConfig } = loaded;
-  if (usingDefaultConfig) {
-    console.log(
-      `[oneencode] no config/legs.local.yaml found — generated a safe default (config/legs.default.yaml: one local-file leg, no real platform credentials needed). Customize it via the dashboard or config/legs.local.yaml; see docs/CONFIGURATION.md.`,
-    );
-  }
-
-  const pipeline = await startPipeline(config, destinations);
-  const configWatcher = watchConfigForHotReload(pipeline);
-  console.log(`[oneencode] watching config/legs.local.yaml and config/secrets.local.yaml for changes (hot-reload, no restart needed)`);
-  const ui = startUiServer(pipeline, { usingDefaultConfig });
-  // Passing the token in the auto-launch URL is a deliberate, documented
-  // relaxation of "never put the token in a URL" (CLAUDE.md's UI code
-  // rules) — same exception already carved out for the WebSocket connection
-  // (browsers can't attach a custom header there either). The frontend
-  // strips it from the address bar immediately after reading it. Requested
-  // directly by the user to make the dashboard fully zero-manual-step on
-  // launch; acceptable for the primary single-user dedicated-streaming-PC
-  // target, less so on a machine shared with other local users.
-  openBrowser(`http://127.0.0.1:${ui.port}/?token=${ui.token}`);
   console.log(`[oneencode] Press Ctrl+C to stop.`);
 
-  let shuttingDown = false;
   const shutdown = async () => {
-    if (shuttingDown) return;
-    shuttingDown = true;
     console.log(`\n[oneencode] shutting down...`);
-    configWatcher.close();
-    ui.close();
-    await pipeline.stopAll();
+    await running.shutdown();
     process.exit(0);
   };
-
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
 }
 
 main().catch((err) => {
   console.error(`[oneencode] fatal error:`, err);
-  process.exit(1);
+  holdThenExit(`OneEncode couldn't start: ${err instanceof Error ? err.message : String(err)}`);
 });

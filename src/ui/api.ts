@@ -3,6 +3,12 @@ import type { RunningPipeline } from "../pipeline.js";
 import type { LiveStateTracker } from "./liveState.js";
 import { redactObject } from "../logging/redact.js";
 
+/** MediaMTX's HLS player for the ingest path (see config/mediamtx.yml). Muted: it's for eyes, not ears. */
+function buildPreviewUrl(ingestUrl: string): string {
+  const { pathname } = new URL(ingestUrl);
+  return `http://127.0.0.1:8888${pathname}/?controls=false&muted=true&autoplay=true`;
+}
+
 /**
  * REST API for the local dashboard. V1 scope (documented, not silently
  * short of the original plan): live status/health monitoring and
@@ -25,10 +31,12 @@ export function createApiRouter(
 
     const legs = pipeline.config.legs.map((leg) => {
       const supervisor = pipeline.legSupervisorsById.get(leg.id);
+      const state = pipeline.isDiskStopped(leg.id) ? "disk-full" : (supervisor?.getState() ?? "unknown");
       return {
         ...redactObject(leg),
-        state: supervisor?.getState() ?? "unknown",
-        stats: snapshot.get(leg.id) ?? null,
+        state,
+        // Old numbers next to a waiting/stopped leg would read as "still fine".
+        stats: state === "running" ? (snapshot.get(leg.id) ?? null) : null,
       };
     });
 
@@ -46,7 +54,7 @@ export function createApiRouter(
       return {
         ...rendition, // renditions never contain secrets — resolution/fps/bitrate/codec only
         state: encodeState,
-        stats: legForRendition ? (snapshot.get(legForRendition.id) ?? null) : null,
+        stats: legForRendition && encodeState === "running" ? (snapshot.get(legForRendition.id) ?? null) : null,
       };
     });
 
@@ -54,6 +62,9 @@ export function createApiRouter(
       legs,
       renditions,
       encode: { state: encodeState },
+      problems: pipeline.problems(),
+      ingestUrl: pipeline.config.ingest.listenUrl,
+      previewUrl: buildPreviewUrl(pipeline.config.ingest.listenUrl),
       broadcastArmed: pipeline.isArmed(),
       usingDefaultConfig: options.usingDefaultConfig ?? false,
     });
