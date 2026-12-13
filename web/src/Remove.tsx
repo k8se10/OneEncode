@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { removeVideo } from "./rerunsApi";
+import { Overlay } from "./Overlay";
 
 type Run = (action: () => Promise<unknown>) => Promise<void>;
 
@@ -9,6 +10,7 @@ const size = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB`
 export function ConfirmRemove({ token, id, title, bytes, run, onClose }: { token: string; id: string; title: string; bytes: number | undefined; run: Run; onClose: () => void }) {
   const [deleteFile, setDeleteFile] = useState(true);
   return (
+    <Overlay>
     <div className="modal-back" onClick={onClose}>
       <div className="modal stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h2>Remove this video?</h2>
@@ -42,5 +44,6 @@ export function ConfirmRemove({ token, id, title, bytes, run, onClose }: { token
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }

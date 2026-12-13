@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { cancelSwitch, prepareVideo, switchTo, type Prepared, type RerunStatus } from "./rerunsApi";
 import { clockTime } from "./Screens";
+import { Overlay } from "./Overlay";
 
 type Run = (action: () => Promise<unknown>) => Promise<void>;
 
@@ -31,6 +32,7 @@ export function ConfirmSwitch({ token, id, title, onAir, run, onClose }: { token
   }, [token, id]);
 
   return (
+    <Overlay>
     <div className="modal-back" onClick={onClose}>
       <div className="modal stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h2>Put this on?</h2>
@@ -89,6 +91,7 @@ export function ConfirmSwitch({ token, id, title, onAir, run, onClose }: { token
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }
 

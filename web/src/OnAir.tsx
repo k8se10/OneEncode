@@ -2,6 +2,7 @@ import { useState } from "react";
 import { armBroadcast, disarmBroadcast, restartLeg, type StatusResponse } from "./api";
 import { platformOfLeg } from "./platforms";
 import { channelAir, saveRerunSettings, type RerunStatus } from "./rerunsApi";
+import { Overlay } from "./Overlay";
 
 type Run = (action: () => Promise<unknown>) => Promise<void>;
 
@@ -65,6 +66,7 @@ export function ChannelAir({ token, reruns, status, run }: { token: string; reru
       </label>
 
       {confirming && (
+        <Overlay>
         <div className="modal-back" onClick={() => setConfirming(false)}>
           <div className="modal stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <h2>Start the channel?</h2>
@@ -98,6 +100,7 @@ export function ChannelAir({ token, reruns, status, run }: { token: string; reru
             </div>
           </div>
         </div>
+        </Overlay>
       )}
     </div>
   );

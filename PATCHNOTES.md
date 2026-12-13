@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+1. **Go Live's confirmation is no longer hidden.** Panels below it painted over the box, so its buttons couldn't be clicked.
+
 ### What's New
 
 1. **The stream can end itself.** With **End the stream when the queue runs out**, the channel signs off after the last queued video and OneEncode stops sending to your platforms, so YouTube closes the broadcast.

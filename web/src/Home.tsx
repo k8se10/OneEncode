@@ -2,6 +2,7 @@ import { useState } from "react";
 import { armBroadcast, disarmBroadcast, restartLeg, stopLeg, type LegRow, type StatusResponse } from "./api";
 import { useReruns } from "./Channel";
 import { legStatus, platformOfLeg } from "./platforms";
+import { Overlay } from "./Overlay";
 
 const legName = (leg: LegRow) => (leg.type === "local-file" ? "Recording" : (platformOfLeg(leg.id)?.name ?? leg.id));
 
@@ -164,6 +165,7 @@ export function Home({
       </div>
 
       {confirming && (
+        <Overlay>
         <div className="modal-back" onClick={() => setConfirming(false)}>
           <div className="modal stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <h2>Go live now?</h2>
@@ -184,6 +186,7 @@ export function Home({
             </div>
           </div>
         </div>
+        </Overlay>
       )}
     </div>
   );
