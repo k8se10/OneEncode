@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Slot } from "./schedule.js";
 import type { Quality } from "../downloads/ytdlp.js";
 import type { Look } from "./style.js";
+import type { Label } from "./label.js";
 
 export interface LibraryItem {
   id: string;
@@ -17,6 +18,8 @@ export interface LibraryItem {
   addedAt: string;
   /** Overrules the genre guessed from the title. */
   genre?: string;
+  /** Overrules how the channel presents this video. */
+  label?: Label;
   /** A downloaded copy, and what it was saved as. */
   file?: string;
   fileQuality?: string;
@@ -56,6 +59,7 @@ export interface RerunData {
   downloadFolder: string;
   quality: Quality;
   look: Look;
+  label: Label;
 }
 
 const MAX_HISTORY = 5000;
@@ -83,6 +87,7 @@ function empty(): RerunData {
     downloadFolder: path.join(os.homedir(), "Videos", "OneEncode", "streams"),
     quality: { height: 0, fps: 0 },
     look: { theme: "genre", overrides: {} },
+    label: "repeat",
   };
 }
 

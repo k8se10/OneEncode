@@ -318,7 +318,21 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     else announce(what === "added" ? `New in the schedule: ${live}${title}, ${when}` : `${live}${title} is now at ${when}`);
   }
 
+  /** What's being announced right now; reading it starts nothing. */
+  function announcements() {
+    const now = clock.now();
+    const hold = store.data.hold;
+    notices = notices.filter((notice) => now - notice.at < NOTICE_MS);
+    const soon = hold ? undefined : pending(now, now + COUNTDOWN_MS).find((o) => o.slot.kind === "live" && o.start > now);
+    return {
+      hold: hold ? { kind: hold.kind, title: hold.title } : null,
+      countdown: soon ? { title: soon.slot.title, at: soon.start } : null,
+      notices: notices.map(({ id, text }) => ({ id, text })),
+    };
+  }
+
   return {
+    onAir: announcements,
     addSlot(input: SlotInput): Slot {
       checkSlot(input);
       const slot: Slot = { ...input, id: `slot-${clock.now().toString(36)}-${store.data.slots.length}`, skipped: [] };
@@ -361,7 +375,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       split();
       store.data.hold = { kind: "live", title: name, since: now };
       store.save();
-      announce(`Live now: ${name}`);
+      announce(name === "Live" ? "We are live now" : `Live now: ${name}`);
     },
     /** Ends the live show, or calls off one that was waiting. */
     endLive(): void {
@@ -378,17 +392,12 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       const duration = current?.durationSeconds ?? 0;
       const startedAt = current ? now - position * 1000 : null;
       const endsAt = startedAt !== null && duration ? startedAt + duration * 1000 : null;
-      notices = notices.filter((notice) => now - notice.at < NOTICE_MS);
-      const soon = store.data.hold ? undefined : pending(now, now + COUNTDOWN_MS).find((o) => o.slot.kind === "live" && o.start > now);
-      const hold = store.data.hold;
       return {
         channelName: store.data.channelName,
         channelBug: store.data.channelBug,
         startedAt,
         endsAt,
-        hold: hold ? { kind: hold.kind, title: hold.title } : null,
-        countdown: soon ? { title: soon.slot.title, at: soon.start } : null,
-        notices: notices.map(({ id, text }) => ({ id, text })),
+        ...announcements(),
         seq,
         reload,
         videoId: current?.id ?? null,

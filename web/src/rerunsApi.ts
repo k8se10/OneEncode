@@ -7,6 +7,7 @@ export interface RerunItem {
   file?: string;
   fileQuality?: string;
   genre?: string;
+  label?: Label;
 }
 
 export interface Airing {
@@ -29,6 +30,8 @@ export interface SlotDraft {
   minutes: number;
 }
 
+export type Label = "repeat" | "music" | "none";
+
 export type StyleValue = string | number | boolean;
 
 export interface StyleField {
@@ -43,6 +46,7 @@ export interface StyleField {
 }
 
 export interface RerunStatus {
+  label: Label;
   look: { theme: string; overrides: Record<string, StyleValue> };
   lookOptions: {
     fields: StyleField[];
@@ -108,7 +112,7 @@ export const addReruns = async (token: string, text: string): Promise<{ added: n
 
 export const saveRerunSettings = async (
   token: string,
-  settings: { overlayEveryMinutes?: number; channelName?: string; channelBug?: boolean; theme?: string; overrides?: Record<string, StyleValue> },
+  settings: { overlayEveryMinutes?: number; channelName?: string; channelBug?: boolean; theme?: string; overrides?: Record<string, StyleValue>; label?: Label },
 ): Promise<void> => {
   await request(token, "/settings", settings);
 };
@@ -131,6 +135,10 @@ export const acceptTerms = async (token: string, version: number): Promise<void>
 
 export const downloadsPost = async (token: string, path: string, body?: unknown): Promise<{ added?: number }> =>
   (await request(token, path, body ?? {})).json();
+
+export const setLabel = async (token: string, id: string, label: string): Promise<void> => {
+  await request(token, `/items/${encodeURIComponent(id)}/label`, { label });
+};
 
 export const setGenre = async (token: string, id: string, genre: string): Promise<void> => {
   await request(token, `/items/${encodeURIComponent(id)}/genre`, { genre });

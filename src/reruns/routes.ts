@@ -3,6 +3,7 @@ import express, { Router, type Request, type Response, type NextFunction } from 
 import { createEngine, type PlayerEvent, type SlotInput } from "./engine.js";
 import { createLogoStore, MAX_LOGO_BYTES } from "./logo.js";
 import { GENRES, genreFromTitle } from "./genre.js";
+import { isLabel, labelFor, trackOf, type Label } from "./label.js";
 import { cleanOverrides, COLOUR_THEMES, FIELDS, GENRE_THEMES, resolveStyle, THEME_KEYS } from "./style.js";
 import { createDownloads } from "../downloads/downloads.js";
 import { FRAME_RATES, HEIGHTS, type Quality } from "../downloads/ytdlp.js";
@@ -65,6 +66,13 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   const lookFor = (videoId: string | null, liveTitle = "") =>
     resolveStyle(store.data.look, videoId ? genreOf(store.get(videoId)) : genreFromTitle(liveTitle));
 
+  /** How a programme is tagged on screen, with a music video's title split into artist and song. */
+  const presented = (videoId: string | null | undefined, title: string) => {
+    const item = videoId ? store.get(videoId) : undefined;
+    const label: Label = labelFor(store.data.label, item?.label, genreOf(item));
+    return { label, track: label === "music" ? trackOf(title) : null };
+  };
+
   const player = Router();
   player.use(localPlayerOnly);
   /** What the app's preview needs; reading it starts nothing. */
@@ -91,7 +99,19 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       return;
     }
     const state = engine.snapshot();
-    res.json({ ...state, look: lookFor(state.videoId, state.hold?.title), logo: logo.current()?.version ?? null });
+    res.json({
+      ...state,
+      ...presented(state.videoId, state.title),
+      next: state.next && { ...state.next, ...presented(state.next.videoId, state.next.title) },
+      look: lookFor(state.videoId, state.hold?.title),
+      logo: logo.current()?.version ?? null,
+    });
+  });
+  /** For the transparent layer over the streamer's own camera: never touches the reruns. */
+  player.get("/overlay", (_req, res) => {
+    const { channelName, channelBug, acceptedTerms } = store.data;
+    const onAir = accepted() && acceptedTerms ? engine.onAir() : { hold: null, countdown: null, notices: [] };
+    res.json({ ...onAir, channelName, channelBug, look: resolveStyle(store.data.look, genreFromTitle(onAir.hold?.title ?? "")), logo: logo.current()?.version ?? null });
   });
   player.get("/logo", (_req, res) => {
     const current = logo.current();
@@ -133,6 +153,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       ownerCode: store.data.ownerCode,
       downloadFolder: store.data.downloadFolder,
       quality: store.data.quality,
+      label: store.data.label,
       look: { theme: store.data.look.theme, overrides: cleanOverrides(store.data.look.overrides) },
       lookOptions: {
         fields: FIELDS,
@@ -180,7 +201,8 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     res.json({ added, found: ids.length });
   });
   control.post("/settings", (req, res) => {
-    const { overlayEveryMinutes, channelName, channelBug, theme, overrides } = (req.body ?? {}) as Record<string, unknown>;
+    const { overlayEveryMinutes, channelName, channelBug, theme, overrides, label } = (req.body ?? {}) as Record<string, unknown>;
+    if (isLabel(label)) store.data.label = label;
     // Choosing a theme starts from it cleanly.
     if (typeof theme === "string" && THEME_KEYS.includes(theme)) store.data.look = { theme, overrides: {} };
     if (overrides !== undefined) store.data.look.overrides = cleanOverrides(overrides);
@@ -260,6 +282,17 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       return;
     }
     item.genre = typeof genre === "string" && GENRES.includes(genre) ? genre : undefined;
+    store.save();
+    res.json({ ok: true });
+  });
+
+  control.post("/items/:id/label", (req, res) => {
+    const item = store.get((req.params as { id: string }).id);
+    if (!item) {
+      res.status(404).json({ error: "That video isn't in the library." });
+      return;
+    }
+    item.label = isLabel(req.body?.label) ? req.body.label : undefined;
     store.save();
     res.json({ ok: true });
   });

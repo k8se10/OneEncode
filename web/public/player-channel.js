@@ -3,7 +3,8 @@
   const BAR_AFTER_START_MS = 1500, STRAP_GAP_MS = 900, ENDING_PROMO_MS = 60000;
   const $ = (id) => document.getElementById(id);
   const Look = window.OneEncodeLook;
-  const demo = new URLSearchParams(location.search).has('demo');
+  const params = new URLSearchParams(location.search);
+  const demo = params.has('demo'), overlay = params.has('overlay');
   let player = null, ready = false, playing = false;
   let seq = -1, videoId = null, paused = false, latest = null, pending = null;
   let durationSentFor = null, barUntil = 0, barDueAt = 0, lastBar = Date.now(), strapUntil = 0, strapFree = 0;
@@ -43,7 +44,22 @@
       document.body.classList.toggle('has-logo', !!logoVersion);
       if (logoVersion) document.querySelectorAll('img.logo').forEach((image) => { image.src = logoUrl; });
     }
-    if (cardUp) scenery();
+    tag();
+    if (cardUp && !overlay) scenery();
+  }
+
+  /** What a programme is called on screen: a music video by its song and artist. */
+  const nameOf = (programme) => (programme.track ? programme.track.song : programme.title);
+  const artistOf = (programme) => (programme.track && programme.track.artist) || '';
+  const tagOf = (label) => (label === 'music' ? '♪ Music' : label === 'none' ? '' : setting('repeat'));
+
+  /** The line under the corner logo: live only when the streamer really is. */
+  function tag() {
+    const live = !!latest.hold && latest.hold.kind === 'live';
+    const text = overlay ? (live ? setting('liveWord') : '') : tagOf(latest.label);
+    $('tag').textContent = text;
+    $('tag').style.display = text ? '' : 'none';
+    $('tag').classList.toggle('live', overlay && live);
   }
 
   function scenery() {
@@ -109,14 +125,15 @@
   // ---- the bar ----
   function fillBar() {
     const next = latest.next;
-    $('nowName').textContent = latest.title;
-    $('nowTime').textContent = latest.startedAt && latest.endsAt ? hhmm(latest.startedAt) + ' – ' + hhmm(latest.endsAt) : setting('repeat');
+    $('nowName').textContent = nameOf(latest);
+    $('nowTime').textContent = artistOf(latest) || (latest.startedAt && latest.endsAt ? hhmm(latest.startedAt) + ' – ' + hhmm(latest.endsAt) : tagOf(latest.label));
     $('progress').style.visibility = latest.endsAt ? '' : 'hidden';
     if (latest.endsAt) $('progressFill').style.width = Math.min(100, Math.max(0, (Date.now() - latest.startedAt) / (latest.endsAt - latest.startedAt) * 100)) + '%';
     $('nextTime').textContent = next ? hhmm(next.at) : '';
-    $('nextName').textContent = next ? next.title : 'No stream planned';
-    $('nextTag').style.display = next ? '' : 'none';
-    $('nextTag').textContent = setting(next && next.kind === 'live' ? 'liveWord' : 'repeat');
+    $('nextName').textContent = next ? [nameOf(next), artistOf(next)].filter(Boolean).join(' · ') : 'No stream planned';
+    const nextTag = !next ? '' : next.kind === 'live' ? setting('liveWord') : tagOf(next.label);
+    $('nextTag').style.display = nextTag ? '' : 'none';
+    $('nextTag').textContent = nextTag;
     $('nextTag').classList.toggle('live', !!next && next.kind === 'live');
     const art = next && next.videoId ? thumbnail(next.videoId) : '';
     $('thumb').style.display = art ? '' : 'none';
@@ -152,7 +169,7 @@
     const bar = now < barUntil && !strap && !cardUp && !!latest.videoId;
     if (bar) fillBar();
     $('bar').classList.toggle('on', bar);
-    $('bug').classList.toggle('on', latest.channelBug && !cardUp);
+    $('bug').classList.toggle('on', latest.channelBug && (overlay || !cardUp));
 
     const left = latest.countdown ? latest.countdown.at - now : 0;
     $('countdown').classList.toggle('on', left > 0);
@@ -175,7 +192,7 @@
           if (playing) { revealVideo(); post('playing', 0); }
           else if (e.data === YT.PlayerState.ENDED) {
             const next = latest && latest.next;
-            showCard('comingUp', next ? next.title : '', '', next && next.videoId);
+            showCard('comingUp', next ? nameOf(next) : '', next ? artistOf(next) : '', next && next.videoId);
             post('ended', 0);
           }
         },
@@ -210,7 +227,7 @@
       // A new sequence number always means (re)load, even when it's the same video again.
       if (state.seq !== seq || state.videoId !== videoId) {
         seq = state.seq; videoId = state.videoId; durationSentFor = null;
-        showCard(state.startSeconds > 30 ? 'continuing' : 'comingUp', state.title, state.publishedText, state.videoId);
+        showCard(state.startSeconds > 30 ? 'continuing' : 'comingUp', nameOf(state), artistOf(state) || state.publishedText, state.videoId);
         if (ready) load(state); else pending = state;
       }
       if (!ready) return;
@@ -244,8 +261,25 @@
     }
   }
 
+  async function pollOverlay() {
+    try {
+      const state = await (await fetch('/player-api/overlay', { signal: AbortSignal.timeout(4000) })).json();
+      latest = Object.assign({ overlayEveryMinutes: 0, videoId: null }, state);
+      dress();
+      for (const notice of state.notices) {
+        if (!seenNotices.has(notice.id)) { seenNotices.add(notice.id); notices.push(notice.text); }
+      }
+    } catch (e) { /* server briefly unreachable */ }
+  }
+
   if (demo) {
     runDemo();
+  } else if (overlay) {
+    cardUp = false;
+    document.documentElement.classList.add('overlay');
+    document.body.classList.add('overlay');
+    setInterval(pollOverlay, 1000);
+    pollOverlay();
   } else {
     const script = document.createElement('script');
     script.src = 'https://www.youtube.com/iframe_api';

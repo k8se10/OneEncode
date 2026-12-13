@@ -183,6 +183,12 @@
   #mark .logo { height: 36vmin; max-width: 70vw; filter: drop-shadow(0 1vmin 3vmin rgba(0, 0, 0, .6)); }
   #mark .wordmark { font-size: 10vmin; text-align: center; }
 
+  /* The layer over the streamer's own camera: nothing but the furniture. */
+  html.overlay, html.overlay body { background: transparent; }
+  body.overlay #stage, body.overlay #card, body.overlay #bar, body.overlay #sting { display: none; }
+  #bug .rep.live { background: var(--live); }
+  #bug .rep.live::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .5em; border-radius: 50%; background: var(--ink); animation: pulse 1s ease infinite; }
+
   body.demo { cursor: default; }
   body.demo #stage { background: linear-gradient(130deg, #1d2a3a, #3a4a5c 45%, #223044); }
 </style>
@@ -190,7 +196,7 @@
 <body data-shape="slant" data-edge="rainbow" data-entrance="wipe" data-corner="tr">
 <div id="stage"><div id="player"></div></div>
 
-<div id="bug"><img class="logo" alt=""><div class="wordmark caps name"></div><div class="rep caps chip" data-word="repeat">Repeat</div></div>
+<div id="bug"><img class="logo" alt=""><div class="wordmark caps name"></div><div id="tag" class="rep caps chip"></div></div>
 
 <div id="bar">
   <div id="ident" class="part"><img class="logo" alt=""><div class="wordmark caps name"></div></div>

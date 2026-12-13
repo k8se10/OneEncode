@@ -4,6 +4,7 @@
 
 ### What's New
 
+- **On-screen labels and a live overlay.** Tag reruns as Repeat, as Music (with artist and song captions) or not at all, per channel or per video. A transparent overlay for your own camera (`/player?overlay=1`) carries the logo and notices, and shows LIVE only while you are live.
 - **Genre themes and full control of the look.** Each video gets a theme that suits it, judged from its title (you can overrule it), with its own colours, lettering, shapes, motion, transition, moving backdrop and wording. There are also more colour themes, and every setting of a theme can be changed: colours, fonts, shapes, animation, backdrop, corner logo, timings and words.
 - **Themes, transitions and motion.** The channel has colour themes (including one taken from your logo), four transitions, each video's artwork on its title card, a "next" reminder as a video ends and calmer graphics overnight, with a preview in the app. The app itself has a new violet look with more movement.
 - **Download your own videos.** Prove a channel is yours by putting a one-off code in its description (no sign-in), then import its past live streams and download them at source quality or a chosen resolution and frame rate. Only that channel's videos can be downloaded. Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed. YouTube's terms do not allow this, so the risk notice asks you to accept it again.

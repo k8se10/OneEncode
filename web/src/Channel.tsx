@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { acceptTerms, addReruns, downloadsPost, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, setGenre, type RerunStatus } from "./rerunsApi";
+import { acceptTerms, addReruns, downloadsPost, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, setGenre, setLabel, type Label, type RerunStatus } from "./rerunsApi";
 import { LiveControls, Schedule } from "./Schedule";
 import { MyVideos } from "./MyVideos";
 import { Look } from "./Look";
@@ -31,6 +31,11 @@ function clockTime(seconds: number): string {
 
 /** The player page on this same server. "localhost" because YouTube's embed expects a real host name. */
 const playerUrl = () => `http://localhost:${location.port || "4771"}/player`;
+const LABELS: Array<[Label, string]> = [
+  ["repeat", "Repeat"],
+  ["music", "Music"],
+  ["none", "No label"],
+];
 
 function Notice({ terms, onAccept }: { terms: RerunStatus["terms"]; onAccept: () => void }) {
   const [agreed, setAgreed] = useState(false);
@@ -144,6 +149,21 @@ export function Channel({ token }: { token: string }) {
           />
           minutes (0 turns it off)
         </label>
+        <div className="panel-row hint">
+          On-screen label
+          {LABELS.map(([value, name]) => (
+            <button key={value} className={`choice compact ${reruns.label === value ? "selected" : ""}`} onClick={() => run(() => saveRerunSettings(token, { label: value }))}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <span className="hint">For your live shows, add a second Browser source over your camera. It carries the logo and shows LIVE only while you're live:</span>
+        <div className="copyable">
+          <code>{playerUrl()}?overlay=1</code>
+          <button className="btn small" onClick={() => void navigator.clipboard.writeText(`${playerUrl()}?overlay=1`)}>
+            Copy
+          </button>
+        </div>
       </section>
 
       <Schedule token={token} reruns={reruns} run={run} />
@@ -209,6 +229,14 @@ export function Channel({ token }: { token: string }) {
                 Try again
               </button>
             )}
+            <select className="genre" title="How this video is labelled on screen" value={item.label ?? ""} onChange={(e) => run(() => setLabel(token, item.id, e.target.value))}>
+              <option value="">Label: auto</option>
+              {LABELS.map(([value, name]) => (
+                <option key={value} value={value}>
+                  {name}
+                </option>
+              ))}
+            </select>
             <select
               className="genre"
               title="Which theme this video gets"
