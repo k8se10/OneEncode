@@ -59,6 +59,8 @@ export interface RerunStatus {
   leftOut: string[];
   openingSeconds: number;
   switching: { id: string; at: number } | null;
+  /** The size of each downloaded file. */
+  fileBytes: Record<string, number>;
   /** Streams scheduled on YouTube that haven't been answered yet. */
   youtube: {
     checkedAt: number | null;
@@ -125,9 +127,13 @@ export const rerunAction = async (token: string, action: "skip" | "pause" | "res
 export const rerunItemAction = async (
   token: string,
   id: string,
-  action: "play" | "queue" | "unqueue" | "unflag" | "remove" | "bench" | "restore",
+  action: "play" | "queue" | "unqueue" | "unflag" | "bench" | "restore",
 ): Promise<void> => {
   await request(token, `/items/${encodeURIComponent(id)}/${action}`);
+};
+
+export const removeVideo = async (token: string, id: string, deleteFile: boolean): Promise<void> => {
+  await request(token, `/items/${encodeURIComponent(id)}/remove`, { deleteFile });
 };
 
 export const addReruns = async (token: string, text: string): Promise<{ added: number; found: number }> =>

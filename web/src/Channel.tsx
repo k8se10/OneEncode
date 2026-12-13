@@ -9,6 +9,7 @@ import type { StatusResponse } from "./api";
 import { ConfirmSwitch, PendingSwitch } from "./Switch";
 import { Monitor, playerUrl } from "./Monitor";
 import { Upcoming } from "./Upcoming";
+import { ConfirmRemove } from "./Remove";
 
 export function useReruns(token: string, upNext = 20) {
   const [reruns, setReruns] = useState<RerunStatus | null>(null);
@@ -53,6 +54,7 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
   /** null follows the channel; "" watches what would play; otherwise a video's id. */
   const [look, setLook] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (!reruns) return <p className="hint">Loading…</p>;
@@ -90,6 +92,9 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
     <div className="stack">
       {error && <div className="alert">{error}</div>}
 
+      {removing && (
+        <ConfirmRemove key={removing} token={token} id={removing} title={byId.get(removing)?.title ?? ""} bytes={reruns.fileBytes[removing]} run={run} onClose={() => setRemoving(null)} />
+      )}
       {confirming && (
         <ConfirmSwitch key={confirming} token={token} id={confirming} title={byId.get(confirming)?.title ?? ""} onAir={reruns.onAir} run={run} onClose={() => setConfirming(null)} />
       )}
@@ -202,7 +207,7 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
                 {reruns.queue.includes(pick.id) ? "Unqueue" : "Lock in"}
               </button>
               <button className="btn small danger" title="Take it out of rotation" onClick={() => run(() => rerunItemAction(token, pick.id, "bench"))}>
-                Remove
+                Take out
               </button>
             </div>
           ))}
@@ -291,7 +296,7 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
             <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "queue"))}>
               Queue
             </button>
-            <button className="btn small danger" onClick={() => run(() => rerunItemAction(token, item.id, "remove"))}>
+            <button className="btn small danger" onClick={() => setRemoving(item.id)}>
               Remove
             </button>
           </div>

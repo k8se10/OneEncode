@@ -73,4 +73,18 @@ describe("downloaded files and the download notice", () => {
     expect(part.status).toBe(206);
     expect(await part.text()).toBe("234");
   });
+
+  it("deletes the download only when asked to", async () => {
+    await post("/reruns/add", { text: `${id} bbbbbbbbbbb` });
+    const other = path.join(path.dirname(file), "other.mp4");
+    fs.writeFileSync(other, "keep");
+    reruns.store.get(id)!.file = file;
+    reruns.store.get("bbbbbbbbbbb")!.file = other;
+
+    expect((await post("/reruns/items/bbbbbbbbbbb/remove", { deleteFile: false })).status).toBe(200);
+    expect(fs.existsSync(other)).toBe(true);
+    expect((await post(`/reruns/items/${id}/remove`, { deleteFile: true })).status).toBe(200);
+    expect(fs.existsSync(file)).toBe(false);
+    expect(reruns.store.data.items).toHaveLength(0);
+  });
 });

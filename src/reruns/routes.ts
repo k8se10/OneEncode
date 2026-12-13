@@ -226,6 +226,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       },
       detected: Object.fromEntries(store.data.items.map((item) => [item.id, genreFromTitle(item.title)])),
       downloads: downloads.status(),
+      fileBytes: Object.fromEntries(store.data.items.flatMap((item) => (item.file && fs.existsSync(item.file) ? [[item.id, fs.statSync(item.file).size]] : []))),
       youtube: upcoming.status(),
       screens: store.data.screens.map(({ id, kind, picture }) => ({ id, kind, picture })),
       scanning: screens.scanning(),
@@ -439,6 +440,25 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   });
   control.post("/switch/cancel", (_req, res) => attempt(res, () => engine.cancelSwitch()));
 
+  /** Takes a video out of the library, and off the drive too if the streamer said so. */
+  control.post("/items/:id/remove", (req, res) =>
+    attempt(res, () => {
+      const { id } = req.params as { id: string };
+      const item = store.get(id);
+      if (!item) throw new Error("That video isn't in the library.");
+      if (req.body?.deleteFile === true && item.file) {
+        try {
+          fs.rmSync(item.file, { force: true });
+        } catch {
+          throw new Error("Windows wouldn't delete the file; something else may have it open. Nothing was removed.");
+        }
+        console.log(`[oneencode] reruns: deleted the download of ${id} at the streamer's request`);
+      }
+      store.remove(id);
+      engine.removed(id);
+    }),
+  );
+
   const itemActions: Record<string, (id: string) => void> = {
     play: (id) => void engine.playNow(id),
     queue: engine.enqueue,
@@ -450,10 +470,6 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       engine.removed(id);
     },
     unflag: (id) => store.unflag(id),
-    remove: (id) => {
-      store.remove(id);
-      engine.removed(id);
-    },
   };
   for (const [name, action] of Object.entries(itemActions)) {
     control.post(`/items/:id/${name}`, (req, res) => {

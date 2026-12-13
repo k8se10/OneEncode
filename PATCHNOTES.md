@@ -31,6 +31,7 @@
 
 ### Fixed
 
+- **Remove can free the drive space.** Removing a video from the library left its downloaded file behind. It now asks, and deletes the file for good unless you untick it. The Up next button that only takes a video out of rotation is now called Take out.
 - **A slot that has started can be removed.** It showed “on now” with no way to take it off. Removing a live show that is waiting lets the reruns carry on. Its time and name still can't be edited.
 - **Waiting for OBS no longer times out.** Starting OneEncode before OBS used to exhaust the restart limit within a couple of minutes and mark the encode failed for good. It now waits indefinitely and shows `waiting`.
 - **Destinations pause and resume when OBS drops**, instead of crash-looping into a permanent failure.
