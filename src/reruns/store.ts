@@ -73,6 +73,8 @@ export interface RerunData {
   /** Broad kinds the channel isn't to pick for itself. */
   leftOut: string[];
   screens: TaughtScreen[];
+  /** Scheduled YouTube streams the streamer said aren't live shows. */
+  ignoredUpcoming: string[];
 }
 
 const MAX_HISTORY = 5000;
@@ -104,6 +106,7 @@ function empty(): RerunData {
     openingSeconds: 30,
     leftOut: [],
     screens: [],
+    ignoredUpcoming: [],
   };
 }
 

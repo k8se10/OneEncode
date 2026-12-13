@@ -4,6 +4,7 @@
 
 ### What's New
 
+- **Scheduled YouTube streams are found.** OneEncode checks your verified channels' public Live tabs every few minutes (no sign-in) and offers each scheduled stream. Say it is a live show and it goes into the schedule, following YouTube if the time moves; say it is your rerun stream and it is left alone. Private and unlisted streams can't be seen.
 - **A longer Up next.** It listed five videos, which also hid anything queued past the fifth. It is now a scrolling list that fills in further as you reach the end.
 - **One monitor with full control.** The pop-up preview is now a screen on the Channel tab. On air it shows what viewers see, and you can drag to any point, jump 10 or 60 seconds, pause, start again or move to the next video, end the opening countdown early or make a waiting change at once. Off air, or while looking at another video, the same controls move only the monitor.
 - **A split rerun backs up 15 seconds.** After a live show cuts in, the rerun picks up 15 seconds before the point it was cut.

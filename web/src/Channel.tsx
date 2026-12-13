@@ -8,6 +8,7 @@ import { ChannelAir } from "./OnAir";
 import type { StatusResponse } from "./api";
 import { ConfirmSwitch, PendingSwitch } from "./Switch";
 import { Monitor, playerUrl } from "./Monitor";
+import { Upcoming } from "./Upcoming";
 
 export function useReruns(token: string, upNext = 20) {
   const [reruns, setReruns] = useState<RerunStatus | null>(null);
@@ -96,6 +97,7 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
 
       <ChannelAir token={token} reruns={reruns} status={status} run={run} />
       {reruns.onAir && <LiveControls token={token} reruns={reruns} run={run} />}
+      <Upcoming token={token} reruns={reruns} run={run} />
 
       <Monitor token={token} reruns={reruns} run={run} look={look} setLook={setLook} onPutOn={setConfirming} />
 

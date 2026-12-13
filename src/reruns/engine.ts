@@ -55,7 +55,7 @@ export interface Notice {
   text: string;
 }
 
-export type SlotInput = Pick<Slot, "kind" | "startsAt" | "weekly" | "videoId" | "title" | "minutes">;
+export type SlotInput = Pick<Slot, "kind" | "startsAt" | "weekly" | "videoId" | "title" | "minutes" | "youtube" | "youtubeAt">;
 
 export type PlayerEvent = "playing" | "progress" | "duration" | "ended" | "error";
 

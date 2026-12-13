@@ -59,6 +59,12 @@ export interface RerunStatus {
   leftOut: string[];
   openingSeconds: number;
   switching: { id: string; at: number } | null;
+  /** Streams scheduled on YouTube that haven't been answered yet. */
+  youtube: {
+    checkedAt: number | null;
+    error: string;
+    suggestions: Array<{ videoId: string; title: string; startsAt: number; channel: string }>;
+  };
   /** When the opening countdown ends, while it's running. */
   opening: number | null;
   screens: Array<{ id: string; kind: ScreenKind; picture: string }>;
@@ -204,6 +210,10 @@ export const cancelSwitch = async (token: string): Promise<void> => {
 
 export const channelAir = async (token: string, action: "start" | "stop", openingSeconds?: number): Promise<void> => {
   await request(token, `/air/${action}`, { openingSeconds });
+};
+
+export const upcomingPost = async (token: string, path: string): Promise<void> => {
+  await request(token, path, {});
 };
 
 export const seekChannel = async (token: string, to: number): Promise<void> => {

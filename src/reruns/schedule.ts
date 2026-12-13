@@ -16,6 +16,9 @@ export interface Slot {
   minutes: number;
   /** Weekly starts the user has called off. */
   skipped: number[];
+  /** Set when the slot came from a stream scheduled on YouTube: its id, and the time YouTube last gave. */
+  youtube?: string;
+  youtubeAt?: number;
 }
 
 export interface Occurrence {

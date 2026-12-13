@@ -12,6 +12,7 @@ import { SCREEN_KINDS, type ScreenKind } from "../screens/match.js";
 import { FRAME_RATES, HEIGHTS, type Quality } from "../downloads/ytdlp.js";
 import { createRerunStore, type LibraryItem } from "./store.js";
 import { TERMS, TERMS_VERSION } from "./terms.js";
+import { createUpcoming } from "./upcoming.js";
 import { fetchTitle, parseVideoIds } from "./youtube.js";
 
 const PLAYER_EVENTS: PlayerEvent[] = ["playing", "progress", "duration", "ended", "error"];
@@ -66,6 +67,13 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   const accepted = () => store.data.acceptedTerms?.version === TERMS_VERSION;
   const ticker = setInterval(() => engine.tick(), 1000);
   ticker.unref();
+  // Streams scheduled on the streamer's own channels, looked for now and every few minutes.
+  const upcoming = createUpcoming(store, engine);
+  const lookAhead = () => void (store.data.owners.length && upcoming.check());
+  const firstLook = setTimeout(lookAhead, 3000);
+  const looking = setInterval(lookAhead, 5 * 60_000);
+  firstLook.unref();
+  looking.unref();
 
   const genreOf = (item: LibraryItem | undefined) => (item ? (item.genre ?? genreFromTitle(item.title)) : null);
   const themeName = (genre: string | null) => (genre ? GENRE_THEMES[genre].name : "");
@@ -218,6 +226,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       },
       detected: Object.fromEntries(store.data.items.map((item) => [item.id, genreFromTitle(item.title)])),
       downloads: downloads.status(),
+      youtube: upcoming.status(),
       screens: store.data.screens.map(({ id, kind, picture }) => ({ id, kind, picture })),
       scanning: screens.scanning(),
       queue: store.data.queue,
@@ -286,6 +295,14 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   control.post("/slots/:id/skip", (req, res) =>
     attempt(res, () => engine.skipAiring((req.params as { id: string }).id, Number(req.body?.start))),
   );
+  control.post("/upcoming/check", (_req, res) =>
+    void reply(res, async () => {
+      await upcoming.check();
+      return { ok: true };
+    }),
+  );
+  control.post("/upcoming/:id/accept", (req, res) => attempt(res, () => upcoming.accept((req.params as { id: string }).id)));
+  control.post("/upcoming/:id/dismiss", (req, res) => attempt(res, () => upcoming.dismiss((req.params as { id: string }).id)));
   control.post("/live/start", (_req, res) => attempt(res, () => engine.goLive()));
   control.post("/live/end", (_req, res) => attempt(res, () => engine.endLive()));
 
@@ -460,6 +477,8 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
 
   return { store, engine, player, control, close: () => {
     clearInterval(ticker);
+    clearInterval(looking);
+    clearTimeout(firstLook);
     downloads.cancel();
   } };
 }
