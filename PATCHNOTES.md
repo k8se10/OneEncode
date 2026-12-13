@@ -2,51 +2,42 @@
 
 ## Unreleased
 
+## v0.3.0 — Beta (2026-12-13): the desktop app and the rerun channel
+
+**Summary:** OneEncode is now a desktop app with an installer and a redesigned dashboard, and it can run a TV-style rerun channel of your own past videos that hands over to you when you go live. Multistreaming is also far harder to knock over: it waits for OBS and reconnects instead of giving up.
+
 ### What's New
 
-- **Scheduled YouTube streams are found.** OneEncode checks your verified channels' public Live tabs every few minutes (no sign-in) and offers each scheduled stream. Say it is a live show and it goes into the schedule, following YouTube if the time moves; say it is your rerun stream and it is left alone. Private and unlisted streams can't be seen.
-- **A longer Up next.** It listed five videos, which also hid anything queued past the fifth. It is now a scrolling list that fills in further as you reach the end.
-- **One monitor with full control.** The pop-up preview is now a screen on the Channel tab. On air it shows what viewers see, and you can drag to any point, jump 10 or 60 seconds, pause, start again or move to the next video, end the opening countdown early or make a waiting change at once. Off air, or while looking at another video, the same controls move only the monitor.
-- **A split rerun backs up 15 seconds.** After a live show cuts in, the rerun picks up 15 seconds before the point it was cut.
-- **The preview carries on.** When a video finishes in the preview it moves to the next one instead of waiting on the "coming up" card.
-- **Uploads are imported too**, not only past live streams. They play without a Repeat tag.
-- **Control what's in rotation.** Remove a video from Up next and it stays out until you put it back, or leave whole kinds out (games, music, talk and tech).
-- **Opening countdown.** After Go Live the channel shows a "Starting soon" card with a countdown (30 seconds unless you change it) before the first rerun.
-- **The channel waits for Go Live.** Nothing plays until you press it on the Channel tab, which also starts your platforms. Preview is for checking first, and stopping keeps your place.
-- **More than one channel.** Verify each channel you own with its own code; importing and downloading cover all of them.
-- **Play now asks first.** The video is scanned for your waiting screens, you see what will be skipped, and viewers get a notice and a countdown before the change. New downloads are scanned automatically.
-- **Preview.** Watch what the channel is showing, or any downloaded video with its graphics and skips, inside the app. It's silent until clicked and changes nothing on air.
-- **The channel plays your downloaded files.** YouTube's embedded player is gone: no ads or title bar, nothing missed at the start of a video, and instant skips. Only downloaded videos play.
-- **Skip your waiting screens.** For a downloaded stream, point out your "starting soon", break and ending screens (or upload the artwork, or let it suggest still stretches). The stream is scanned in seconds and the channel skips those parts.
-- **On-screen labels and a live overlay.** Tag reruns as Repeat, as Music (with artist and song captions) or not at all, per channel or per video. A transparent overlay for your own camera (`/player?overlay=1`) carries the logo and notices, and shows LIVE only while you are live.
-- **Genre themes and full control of the look.** Each video gets a theme that suits it, judged from its title (you can overrule it), with its own colours, lettering, shapes, motion, transition, moving backdrop and wording. There are also more colour themes, and every setting of a theme can be changed: colours, fonts, shapes, animation, backdrop, corner logo, timings and words.
-- **Themes, transitions and motion.** The channel has colour themes (including one taken from your logo), four transitions, each video's artwork on its title card, a "next" reminder as a video ends and calmer graphics overnight, with a preview in the app. The app itself has a new violet look with more movement.
-- **Download your own videos.** Prove a channel is yours by putting a one-off code in its description (no sign-in), then import its past live streams and download them at source quality or a chosen resolution and frame rate. Only that channel's videos can be downloaded. Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed. YouTube's terms do not allow this, so the risk notice asks you to accept it again.
-- **Download notice.** Downloading your videos is against YouTube's terms, so OneEncode asks you to accept that risk before the first download.
-- **Channel schedule and on-screen graphics.** Book reruns and live shows into weekly or one-off slots. Live takes priority: a rerun on air is split and finishes afterwards, and viewers see a notice whenever the schedule changes. The player has animated TV-style graphics, with your own logo if you add one. Each video starts muted behind the title card for a few seconds while YouTube's opening controls clear.
-- **Desktop app.** OneEncode now opens in its own window with a tray icon instead of a console and a browser tab. Closing the window keeps your streams running; quitting while live asks first. It installs with `OneEncode-Setup.exe`, which replaces the old `oneencode.exe` folder, and offers to copy settings from an older folder (the original is not changed). New installs record to `Videos\OneEncode`.
-- **Rerun channel (first version).** A Channel tab keeps a library of your past streams, picks what plays next (avoiding recent repeats, with the reason shown), lets you lock in or reorder by queueing, and shows an "up next" overlay. In OBS, add a Browser source pointing at `http://localhost:4771/player`. Videos are added by pasting links; importing a whole channel comes with the desktop app.
-- **Redesigned dashboard.** Home shows a live preview of what OBS is sending, one **Go Live** button with a confirmation, and a plain status card per platform. A Platforms tab adds a destination from just its stream key, with quality presets and a recommendation based on your upload speed. A setup guide walks new users through OBS and their first platform. The old controls and config editor are under **Advanced**.
-- **Disk protection.** The dashboard warns when space is low, and recording stops before the disk fills while live destinations carry on. Deleting old recordings is off unless you turn it on (`diskGuard` in the config).
+1. **Desktop app.** Its own window and tray icon instead of a console and a browser tab. Closing the window keeps your streams running; quitting while live asks first. It installs with `OneEncode-Setup-0.3.0.exe` and offers to copy settings from an older folder. New installs record to `Videos\OneEncode`.
+2. **Redesigned dashboard.** A preview of what OBS is sending, one **Go Live** button with a confirmation, a status card per platform, adding a platform from its stream key with quality presets, and a setup guide. The old controls and config editor are under **Advanced**.
+3. **Rerun channel.** Plays your past streams and videos in an OBS Browser source, picking what's next with variety, or following your queue and weekly schedule. Nothing plays until you press Go Live, which counts viewers in first.
+4. **Your videos, on your PC.** Prove a channel is yours with a code in its description (no sign-in), then import its streams and uploads and download them at source quality or a chosen resolution and frame rate. Needs yt-dlp. Downloading is against YouTube's terms, and OneEncode asks you to accept that first.
+5. **Live takes priority.** A rerun is split for your live show and resumes 15 seconds before the cut. Viewers see a notice whenever the schedule changes.
+6. **One monitor with full control** of what's on air: seek, pause, skip, end countdowns, or look at any other video without touching the channel.
+7. **On-screen graphics** with genre and colour themes, every setting adjustable, your logo, Repeat or Music labels, and a transparent overlay for your camera.
+8. **Skips your waiting screens** once you've pointed them out.
+9. **Scheduled YouTube streams are offered** as live slots; you say whether each is a live show or your rerun stream.
+10. **Disk protection.** A low-space warning, and recording stops before the disk fills while live destinations carry on.
 
 ### Fixed
 
-- **Remove can free the drive space.** Removing a video from the library left its downloaded file behind. It now asks, and deletes the file for good unless you untick it. The Up next button that only takes a video out of rotation is now called Take out.
-- **A slot that has started can be removed.** It showed “on now” with no way to take it off. Removing a live show that is waiting lets the reruns carry on. Its time and name still can't be edited.
-- **Waiting for OBS no longer times out.** Starting OneEncode before OBS used to exhaust the restart limit within a couple of minutes and mark the encode failed for good. It now waits indefinitely and shows `waiting`.
-- **Destinations pause and resume when OBS drops**, instead of crash-looping into a permanent failure.
-- **A platform or internet outage no longer stops a destination for good.** It keeps retrying with backoff and shows `problem` until it reconnects.
-- **Restarting the encode from the dashboard brings destinations with it.** If the first encode had failed, destinations were never created, even after a successful restart.
-- **A config reload no longer hangs while OBS is closed** (it waited for video before applying the rest of the change).
-- **A full disk no longer crashes the app** when a log line can't be written.
-- **The relay server (MediaMTX) is restarted if it dies**, and if it can't start (usually a busy port) the dashboard says why instead of the app exiting.
-- **Startup errors keep the window open** with a plain explanation: a bad settings file, or OneEncode already running.
-- **One unexpected internal error no longer ends every stream**; it is logged and the app carries on.
-- **Force-stopping a hung `ffmpeg` kills its whole process tree**, so a shim (such as Chocolatey's) can't leave the real process running.
+1. **Waiting for OBS no longer times out** and marks the encode failed for good.
+2. **Destinations pause and resume when OBS drops** instead of crash-looping.
+3. **A platform or internet outage no longer stops a destination for good.**
+4. **Restarting the encode brings destinations with it**, and a config reload no longer hangs while OBS is closed.
+5. **The relay server is restarted if it dies**, and a busy port is explained instead of closing the app.
+6. **A full disk or an unexpected internal error no longer ends every stream.**
+7. **Force-stopping a hung FFmpeg kills its whole process tree.**
 
 ### Behaviour change
 
-- While broadcasting is armed, a destination you have taken live **goes live again by itself** when OBS starts streaming again. Stopping OBS no longer ends the broadcast; use **Disarm** for that.
+1. While broadcasting is armed, a destination you have taken live **goes live again by itself** when OBS starts streaming again. Use **Disarm** to end a broadcast.
+
+### Investigated, Not Yet Resolved
+
+1. The installer has not been tried on a second PC, and the rerun channel has had limited testing inside OBS and no long unattended run.
+2. Videos in AV1 can drop frames on GPUs without AV1 decoding.
+3. The installer is unsigned, and yt-dlp is not bundled.
 
 ## v0.2.1
 

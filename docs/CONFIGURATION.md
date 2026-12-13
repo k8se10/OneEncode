@@ -5,6 +5,8 @@ through the basic setup yet, start with [GETTING_STARTED.md](GETTING_STARTED.md)
 first — this document assumes you already have a working `config/legs.local.yaml`
 and want to understand every field and how the pieces fit together.
 
+> In the desktop app, these files are in `%APPDATA%\OneEncode\data\config`, and the editor described here is under **Advanced**. Most people only need the **Platforms** tab. The rerun channel keeps its own settings; see [`docs/RERUN_CHANNEL.md`](./RERUN_CHANNEL.md).
+
 ## File layout
 
 | File | Committed? | Purpose |

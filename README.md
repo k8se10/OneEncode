@@ -5,9 +5,11 @@
 # OneEncode
 
 > [!NOTE]
-> **Still in active development.** The maintainer uses it personally for streams, so it stays maintained, but it hasn't seen much work recently.
+> **Beta, in active development.** The maintainer uses it for their own streams. Latest release: [v0.3.0](https://github.com/k8se10/OneEncode/releases/latest).
 
-A local, one-encode-to-many-transcode restreaming pipeline for Windows: decode a live source **exactly once**, then fan out to as many destination-tuned renditions as you need — each one running as its own isolated, supervised process, and each destination getting the format it actually needs instead of one blind push to everywhere.
+A Windows desktop app for streamers with two jobs: **multistreaming** from your own PC, and a **rerun channel** that keeps your past videos on air like a TV station while you're away.
+
+The streaming side is a local, one-encode-to-many-transcode pipeline: decode a live source **exactly once**, then fan out to as many destination-tuned renditions as you need — each one running as its own isolated, supervised process, and each destination getting the format it actually needs instead of one blind push to everywhere.
 
 ## Why
 
@@ -17,20 +19,41 @@ OneEncode decodes the source once and splits the decoded frames into per-renditi
 
 ## Features
 
-- **Single decode, many renditions** — one FFmpeg process decodes the source once and splits it (`-filter_complex split`) into as many resolution/bitrate/codec profiles as you configure.
-- **Rendition dedup** — two destinations that want the identical profile (resolution/fps/bitrate/codec) automatically share one encode branch instead of paying for it twice.
-- **Per-destination failure isolation** — each destination leg is its own OS process; a platform dropping the connection or a write blocking never touches the others.
-- **Encoder fallback with a real, probed ceiling** — NVENC → AMF → CPU (`libx264`/`libx265`), walked per rendition. The NVENC concurrent-session ceiling is measured on your actual machine/driver (`npm run probe:nvenc`), never assumed.
-- **Local web dashboard** — live per-leg status (fps/bitrate/dropped+duplicated frames), rendition and leg CRUD, and stop/restart controls, bound to `127.0.0.1` only and gated behind a local auth token.
-- **Hot-reload, non-destructively** — edit `config/legs.local.yaml` by hand or through the dashboard and it applies automatically within about a second, restarting only what actually needs it (never the whole app). Dashboard writes edit the specific item you touched in place, so hand-added comments elsewhere in the file survive; every write is atomic. An `rtmp-push` leg always lands staged after any edit, even if it was live — never a silent auto-resumed broadcast.
-- **Manual broadcast-arm safety gate** — every destination leg that pushes to a real platform starts staged, not running, even if enabled in config. Nothing reaches a real platform until you arm broadcasting and hit "Go Live" on that leg. Disarming immediately stops every live push.
-- **Structured, size-bounded logging** — both the JSON-Lines event log and the always-on console mirror rotate past a size cap and prune old files, so a long-running install's `logs/` directory doesn't grow without bound.
-- **Desktop app with an installer** — OneEncode runs in its own window with a tray icon; closing the window leaves your streams running. The installer carries the dashboard, MediaMTX and FFmpeg, so the target PC needs nothing else.
-- **Zero-config first run** — no `config/legs.local.yaml` yet? A safe default (one local-file leg, no real credentials needed) is generated automatically so the app starts and proves the pipeline works, with a dashboard banner pointing you at real setup.
+### Multistreaming
 
-## Rerun channel
+- **Single decode, many renditions**: one FFmpeg process decodes your stream once and splits it into each resolution and bitrate you need. Destinations that want the same profile share one encode.
+- **Failure isolation**: each destination is its own process. A dropped platform keeps retrying without touching the others, and everything waits for OBS without giving up.
+- **Hardware encoding with fallback**: NVENC, then AMF, then CPU.
+- **Go Live, on purpose**: nothing reaches a platform until you say so. Add a platform by pasting its stream key, with quality presets and a recommendation from your upload speed.
+- **Disk protection**: recording stops before the disk fills, and live destinations carry on.
 
-The channel plays your past streams from files OneEncode has downloaded for you, with its own graphics, schedule and live handover. Downloading needs [yt-dlp](https://github.com/yt-dlp/yt-dlp), is limited to a channel you prove is yours, and is not allowed by YouTube's terms: OneEncode asks you to accept that risk first.
+### Rerun channel
+
+- **Plays your own past streams and videos** from files on your PC, picked automatically with variety, or queued and scheduled by you.
+- **TV-style graphics** in an OBS Browser source: info bar, title cards, notices, countdowns and transitions, with genre and colour themes and every setting adjustable.
+- **Live wins**: a rerun is split for your live show and resumes afterwards.
+- **Full control**: one monitor to watch, seek, pause and skip what's on air.
+- **Skips your "starting soon" and break screens.**
+- **Offers your scheduled YouTube streams** as live slots.
+
+Full guide: [`docs/RERUN_CHANNEL.md`](docs/RERUN_CHANNEL.md).
+
+### The app
+
+- Its own window and tray icon; closing the window leaves your streams running.
+- One installer with FFmpeg and MediaMTX inside.
+- Everything stays on your PC, on `127.0.0.1` only.
+
+## Status
+
+| Area | Status |
+|---|---|
+| YouTube, Twitch and Kick pushes | Tested live (v0.2 pipeline) |
+| Rerun channel player and controls | Tested in the app; limited testing inside OBS |
+| Scheduled YouTube stream detection | Tested against public channels |
+| Installer on a PC other than the developer's | Not yet tested |
+| Long unattended runs of the rerun channel | Not yet tested |
+| TikTok LIVE | Not supported (no open way to get a stream key) |
 
 ## How it fits together
 
@@ -57,7 +80,7 @@ A local web dashboard (Express + WebSocket backend, React frontend, `127.0.0.1`-
 
 ## Requirements
 
-**Installed app** (`OneEncode-Setup-<version>.exe`): just Windows. FFmpeg and MediaMTX are included (see [Licensing](#license) for what that bundling means for each dependency's own license).
+**Installed app** (`OneEncode-Setup-<version>.exe` from [Releases](https://github.com/k8se10/OneEncode/releases)): Windows. FFmpeg and MediaMTX are included (see [License](#license)). Downloading videos for the rerun channel also needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed.
 
 **Running from source** (`npm run dev`):
 - Windows
@@ -140,8 +163,9 @@ npm run bench:oneencode    # single-decode/dedup design benchmark
 Source-available under a custom license — see [`LICENSE`](./LICENSE). Free to use, modify, and fork; the source may never be sold, paywalled, or otherwise charged for by anyone but the copyright holder. This does not meet the OSI's formal "open source" definition (which forbids restricting commercial use) — "source-available" is the accurate term here. Distribution must retain attribution and a link back to this repository. Using OneEncode to push to any platform still requires your own account and agreement to that platform's own terms — no rights to any third-party platform's trademarks/APIs/services are granted by this license.
 
 **Third-party components — not bundled in the git repo itself, but bundled into the installer** (`npm run package:win`):
+- Node packages built into the app: their notices are in `THIRD-PARTY-NOTICES.txt` in the install folder.
 - [Electron](https://www.electronjs.org/) (MIT License) — the desktop window and runtime; its license files ship in the install folder.
 - [MediaMTX](https://github.com/bluenviron/mediamtx) (MIT License) — the local relay server. Permissive license, no redistribution concerns; bundled as-is with its license file alongside it.
-- [FFmpeg](https://ffmpeg.org/) — license depends on build configuration; a release build compiled with `--enable-gpl` (needed for the `libx264`/`libx265` CPU fallback encoders) is GPLv3. The installer includes the GPL license text and a source-availability notice (FFmpeg's own source is always public upstream) alongside the binary. OneEncode invokes ffmpeg as a separate child process, not as a linked library, so this doesn't affect OneEncode's own license.
+- [FFmpeg](https://ffmpeg.org/) — license depends on build configuration; a release build compiled with `--enable-gpl` (needed for the `libx264`/`libx265` CPU fallback encoders) is GPLv3. The installer includes the GPL license text (`ffmpeg-GPL-3.0.txt`) and a source-availability notice (FFmpeg's own source is always public upstream) alongside the binary. OneEncode invokes ffmpeg as a separate child process, not as a linked library, so this doesn't affect OneEncode's own license.
 
 MediaMTX and FFmpeg are required external dependencies when running from source (`npm run dev`) — see [Requirements](#requirements).

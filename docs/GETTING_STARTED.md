@@ -1,14 +1,24 @@
 # Getting Started with OneEncode
 
-This walks you from a fresh clone of the repo to a working local test stream, and then to adding your first real platform destination. It assumes you're comfortable with a terminal and have (or can install) [OBS](https://obsproject.com/) as your source encoder. Windows only — OneEncode is not tested on other platforms.
+**Installed the app?** You only need the next section.
+
+The rest walks you from a fresh clone of the repo to a working local test stream, and then to adding your first real platform destination. It assumes you're comfortable with a terminal and have (or can install) [OBS](https://obsproject.com/) as your source encoder. Windows only — OneEncode is not tested on other platforms.
 
 For the full config schema, rendition/leg reference, and encoder details, see [`docs/CONFIGURATION.md`](./CONFIGURATION.md). For common problems, see [`docs/TROUBLESHOOTING.md`](./TROUBLESHOOTING.md).
 
+## The installed app
+
+1. Download `OneEncode-Setup-<version>.exe` from [Releases](https://github.com/k8se10/OneEncode/releases) and run it. It is unsigned, so Windows SmartScreen asks you to confirm (**More info**, then **Run anyway**).
+2. OneEncode opens its own window with a setup guide: point OBS at it, then add a platform by pasting its stream key.
+3. Start streaming in OBS, then press **Go Live** in OneEncode.
+
+Closing the window leaves it running in the tray; **Quit** is on the tray icon's menu. Settings are in `%APPDATA%\OneEncode\data` (tray menu, **Open settings folder**). On first launch it offers to copy the settings from an older OneEncode folder.
+
+For reruns, see [`docs/RERUN_CHANNEL.md`](./RERUN_CHANNEL.md).
+
 ## 1. Prerequisites
 
-**If you used the installer** (`OneEncode-Setup-<version>.exe`), skip to step 3 onward: everything is included. OneEncode opens its own window; closing it leaves it running in the tray, and **Quit** is on the tray icon's menu. Settings live in `%APPDATA%\OneEncode\data` (tray menu, **Open settings folder**). On first launch it offers to copy your settings from an older OneEncode folder.
-
-**If you're running from source** (`npm run dev`), you need:
+To run from source (`npm run dev`) you need:
 
 - **FFmpeg**, available on your system `PATH`. Not committed to this repo — install it however you prefer (e.g. via [Chocolatey](https://community.chocolatey.org/packages/ffmpeg) on Windows: `choco install ffmpeg`), then confirm it's reachable:
 
@@ -175,22 +185,4 @@ While a broadcast is on, platforms reconnect by themselves, including when OBS s
 
 ## Rerun channel
 
-Play your past streams while you are away.
-
-The channel plays files downloaded to this PC (see **Downloading your own streams** below), not YouTube's player.
-
-1. Open the **Channel** tab, then import and download some of your past streams.
-2. In OBS, add a **Browser** source, set it to 1920x1080, and use `http://localhost:4771/player`. Tick **Control audio via OBS** so you can hear and mix it.
-3. The channel starts as soon as OBS shows the source. Stream from OBS as usual.
-
-A video that isn't downloaded stays in the library but doesn't play. The player only works on the same PC as OneEncode for now.
-
-### Downloading your own streams
-
-Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed and on your PATH; keep it up to date, as YouTube changes often.
-
-1. On the **Channel** tab, press **Get a code**, add it to your YouTube channel description, then verify your channel. You never sign in.
-2. **Import my past streams** fills the library.
-3. Choose a quality, frame rate and folder, then **Download**. A 30 fps setting converts 60 fps streams after downloading.
-
-Only the verified channel's public and unlisted videos can be downloaded. The channel plays these files.
+See [`docs/RERUN_CHANNEL.md`](./RERUN_CHANNEL.md).

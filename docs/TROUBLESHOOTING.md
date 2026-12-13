@@ -6,6 +6,35 @@ more detail than this doc covers).
 
 ---
 
+## Rerun channel: nothing plays
+
+- Nothing plays until you press **Go Live** on the Channel tab.
+- Only **downloaded** videos play. The library says which are not.
+- Check OBS has the Browser source on `http://localhost:4771/player`. The Channel tab says when it can't see it.
+- Kinds switched off under **The channel picks from** are never picked.
+
+## Rerun channel: the controls don't affect OBS, or it looks out of date
+
+OBS keeps the old page after an update. In the Browser source's properties, press **Refresh cache of current page**.
+
+## Rerun channel: no sound in the stream
+
+Tick **Control audio via OBS** on the Browser source, then check it in OBS's audio mixer. The monitor in the app is silent until you press **Hear monitor**.
+
+## Rerun channel: downloads fail
+
+Update yt-dlp (`yt-dlp -U`, or `pip install -U "yt-dlp[default]"`) and check it runs from a new terminal. Only public and unlisted videos of a verified channel can be downloaded.
+
+## Rerun channel: dropped frames on some videos
+
+Videos YouTube serves as AV1 are decoded on the CPU by GPUs without AV1 support (before NVIDIA RTX 30-series). Download at a lower quality, which is normally VP9 or H.264.
+
+## A scheduled YouTube stream isn't offered
+
+Only **public** scheduled streams can be seen. Press **Check now**.
+
+---
+
 ## A destination platform's stream fails almost immediately — looks like a TLS/connection drop
 
 **Likely cause**: your destination URL is missing a real "app" path segment.
@@ -155,6 +184,8 @@ specific machine — this can be genuinely driver-specific.
 ---
 
 ## Dashboard token / login issues
+
+This applies when running from source in a browser; the desktop app signs itself in.
 
 The dashboard is gated by a local auth token, generated on first run into
 `state/ui-token.txt` (gitignored, per-install).

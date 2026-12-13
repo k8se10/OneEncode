@@ -81,13 +81,20 @@ This bundling is not an endorsement by or affiliation with the FFmpeg
 project.
 "@ | Set-Content -Path "$ffmpegDir/ffmpeg-LICENSE.txt"
 
+# The licences the bundle has to carry.
+$gpl = Join-Path (Split-Path (Split-Path $FfmpegPath)) 'LICENSE'
+if (-not (Test-Path $gpl)) { throw "No licence file beside ffmpeg at $gpl; a GPL build can't ship without it." }
+Copy-Item -Path $gpl -Destination "$ffmpegDir/ffmpeg-GPL-3.0.txt" -Force
+node scripts/third-party-notices.mjs "$ffmpegDir/THIRD-PARTY-NOTICES.txt"
+Assert-Ok "Third-party notices"
+
 Write-Host "3/3 Building the installer..."
 npx electron-builder --win --publish never
 Assert-Ok "electron-builder"
 
 # Check the bundle actually holds everything the app looks for at runtime.
 $files = "dist-release/win-unpacked/resources/app-files"
-$required = "ffmpeg.exe", "ffmpeg-LICENSE.txt", "LICENSE", "tools/mediamtx/mediamtx.exe", "tools/mediamtx/LICENSE",
+$required = "ffmpeg.exe", "ffmpeg-LICENSE.txt", "ffmpeg-GPL-3.0.txt", "THIRD-PARTY-NOTICES.txt", "LICENSE", "tools/mediamtx/mediamtx.exe", "tools/mediamtx/LICENSE",
     "web/dist/index.html", "web/dist/player.html", "config/mediamtx.yml", "config/platformProfiles.yaml", "config/legs.default.yaml"
 $missing = $required | Where-Object { -not (Test-Path "$files/$_") }
 if ($missing) { throw "The installer is missing: $($missing -join ', ')" }
