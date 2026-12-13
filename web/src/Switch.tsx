@@ -108,6 +108,9 @@ export function PendingSwitch({ token, reruns, run }: { token: string; reruns: R
           Switching in {clockTime(left)} to {reruns.items.find((item) => item.id === reruns.switching!.id)?.title}
         </strong>
       </div>
+      <button className="btn small" onClick={() => run(() => switchTo(token, reruns.switching!.id, 0))}>
+        Switch now
+      </button>
       <button className="btn small" onClick={() => run(() => cancelSwitch(token))}>
         Call it off
       </button>

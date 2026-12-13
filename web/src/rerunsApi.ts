@@ -59,6 +59,8 @@ export interface RerunStatus {
   leftOut: string[];
   openingSeconds: number;
   switching: { id: string; at: number } | null;
+  /** When the opening countdown ends, while it's running. */
+  opening: number | null;
   screens: Array<{ id: string; kind: ScreenKind; picture: string }>;
   scanning: string | null;
   label: Label;
@@ -202,6 +204,14 @@ export const cancelSwitch = async (token: string): Promise<void> => {
 
 export const channelAir = async (token: string, action: "start" | "stop", openingSeconds?: number): Promise<void> => {
   await request(token, `/air/${action}`, { openingSeconds });
+};
+
+export const seekChannel = async (token: string, to: number): Promise<void> => {
+  await request(token, "/seek", { to });
+};
+
+export const skipOpening = async (token: string): Promise<void> => {
+  await request(token, "/air/now", {});
 };
 
 export const setLeftOut = async (token: string, leftOut: string[]): Promise<void> => {

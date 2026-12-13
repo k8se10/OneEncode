@@ -7,6 +7,8 @@
   const demo = params.has('demo'), overlay = params.has('overlay'), preview = params.has('preview');
   const player = $('player');
   let playing = false, startAt = 0;
+  /** The last jump acted on, and whether the streamer has paused this monitor. */
+  let seekId = null, held = false;
   let seq = -1, videoId = null, paused = false, latest = null;
   let durationSentFor = null, barUntil = 0, barDueAt = 0, lastBar = Date.now(), strapUntil = 0, strapFree = 0;
   let cardUp = true, card = null, cardShownAt = Date.now(), revealTimer = 0, logoVersion = null, promoFor = null;
@@ -123,7 +125,7 @@
       revealTimer = 0;
       hideCard(() => {
         barDueAt = Date.now() + BAR_AFTER_START_MS;
-        if (!paused) play();
+        if (!paused && !held) play();
       });
     }, Math.max(0, cardShownAt + (latest ? setting('cardSeconds') * 1000 : 0) - Date.now()));
   }
@@ -205,6 +207,7 @@
     const skip = skipAt(start);
     startAt = skip ? skip.to : start;
     jumpedTo = null;
+    seekId = state.seek ? state.seek.id : null;
     player.muted = preview && !heard;
     player.src = '/player-api/media/' + encodeURIComponent(state.videoId);
   }
@@ -231,6 +234,15 @@
     jumpedTo = skip.to;
     if (player.duration && skip.to >= player.duration - 8) { finished(); return; }
     sting(() => { player.currentTime = skip.to; });
+  }
+
+  /** A jump the streamer asked for. Landing inside a marked stretch is then their choice. */
+  function jumpTo(seconds) {
+    const inside = skipAt(seconds);
+    jumpedTo = inside ? inside.to : null;
+    startAt = seconds;
+    if (cardUp) { if (player.readyState >= 1) player.currentTime = seconds; return; }
+    sting(() => { player.currentTime = seconds; });
   }
 
   player.addEventListener('loadedmetadata', () => { if (startAt) player.currentTime = startAt; });
@@ -275,11 +287,14 @@
         showCard(state.startSeconds > 30 ? 'continuing' : 'comingUp', nameOf(state), artistOf(state) || state.publishedText, state.videoId);
         paused = state.paused;
         load(state);
+      } else if (state.seek && state.seek.id !== seekId) {
+        seekId = state.seek.id;
+        jumpTo(state.seek.to);
       }
       // A preview of what's on stays roughly in step with it.
       if (preview && state.follows && !player.paused && !cardUp && Math.abs(player.currentTime - state.startSeconds) > 8) player.currentTime = state.startSeconds;
       if (state.paused && !paused) { paused = true; player.pause(); }
-      else if (!state.paused && paused) { paused = false; if (!cardUp) play(); }
+      else if (!state.paused && paused) { paused = false; if (!cardUp && !held) play(); }
     } catch (e) { /* server briefly unreachable: keep playing what we have */ }
   }
 
@@ -328,6 +343,30 @@
       player.muted = !player.muted;
       heard = !player.muted;
     });
+  }
+
+  // Inside the app, the monitor says where it is and takes the app's controls. It only ever moves
+  // itself: the channel is changed by the app talking to the server.
+  if (preview && window.parent !== window) {
+    const allowed = ['localhost', '127.0.0.1'].map((name) => location.protocol + '//' + name + ':' + location.port);
+    let host = null;
+    const report = () => {
+      if (!host) return;
+      window.parent.postMessage({ from: 'monitor', videoId: videoId, title: latest ? latest.title : '', time: player.currentTime || 0,
+        duration: player.duration || 0, paused: held, sound: heard, skips: (latest && latest.skips) || [] }, host);
+    };
+    window.addEventListener('message', (event) => {
+      if (event.source !== window.parent || !allowed.includes(event.origin)) return;
+      host = event.origin;
+      const data = event.data || {};
+      if (data.cmd === 'seek' && videoId) jumpTo(data.to);
+      else if (data.cmd === 'pause') { held = true; player.pause(); }
+      else if (data.cmd === 'play') { held = false; if (!cardUp) play(); }
+      else if (data.cmd === 'next') { held = false; finished(); }
+      else if (data.cmd === 'sound') { heard = !!data.on; player.muted = !heard; }
+      report();
+    });
+    setInterval(report, 500);
   }
 
   if (demo) {

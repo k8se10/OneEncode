@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import express, { Router, type Request, type Response, type NextFunction } from "express";
-import { createEngine, type PlayerEvent, type SlotInput } from "./engine.js";
+import { createEngine, type PlayerEvent, type PlayerSnapshot, type SlotInput } from "./engine.js";
 import { createLogoStore, MAX_LOGO_BYTES } from "./logo.js";
 import { CATEGORIES, GENRES, genreFromTitle } from "./genre.js";
 import { isLabel, labelFor, trackOf, type Label } from "./label.js";
@@ -98,17 +98,16 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       sampleTitle: sample?.title ?? null,
     });
   });
-  player.get("/state", (_req, res) => {
-    const state = engine.snapshot();
-    res.json({
+  /** A channel snapshot with everything a player needs to draw it. */
+  const dressed = (state: PlayerSnapshot) => ({
       ...state,
       ...presented(state.videoId, state.title),
       skips: (state.videoId ? store.get(state.videoId)?.skips : undefined) ?? [],
       next: state.next && { ...state.next, ...presented(state.next.videoId, state.next.title) },
       look: lookFor(state.videoId, state.hold?.title),
       logo: logo.current()?.version ?? null,
-    });
   });
+  player.get("/state", (_req, res) => res.json(dressed(engine.snapshot())));
   /** For the transparent layer over the streamer's own camera: never touches the reruns. */
   player.get("/overlay", (_req, res) => {
     const { channelName, channelBug } = store.data;
@@ -121,6 +120,11 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     // What this preview has already played through: it moves on by itself, without touching the channel.
     const done = new Set(typeof req.query.done === "string" ? req.query.done.split(",") : []);
     const status = engine.status();
+    // On air, the app's monitor shows exactly what viewers get: cards, countdowns, pauses and all.
+    if (!asked && status.onAir) {
+      res.json({ ...dressed(engine.view()), startSeconds: status.position, follows: true });
+      return;
+    }
     const onAir = status.current && !done.has(status.current) && (!asked || done.has(asked)) ? status.current : null;
     const playableNow = (video: LibraryItem | undefined): video is LibraryItem => !!video && !done.has(video.id) && onDisk(video);
     const picks = status.upNext.map((pick) => store.get(pick.id)).filter(playableNow);
@@ -151,6 +155,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       notices: [],
       paused: false,
       seq: 1,
+      seek: null,
     });
   });
   player.get("/media/:id", (req, res) => {
@@ -354,6 +359,11 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       store.save();
     }
     attempt(res, () => engine.goOnAir(store.data.openingSeconds));
+  });
+  control.post("/air/now", (_req, res) => attempt(res, () => engine.skipOpening()));
+  control.post("/seek", (req, res) => {
+    if (engine.seek(Number(req.body?.to))) res.json({ ok: true });
+    else res.status(409).json({ error: "Nothing is on to move through." });
   });
   control.post("/air/stop", (_req, res) => attempt(res, () => engine.goOffAir()));
 

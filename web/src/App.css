@@ -332,4 +332,9 @@ body { background: radial-gradient(900px 420px at 12% -8%, rgba(124, 58, 237, 0.
 .screen-grid img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; cursor: pointer; transition: transform 0.2s; }
 .screen-grid img:hover { transform: scale(1.04); }
 
-.modal.preview-modal { width: min(1100px, 94vw); }
+.monitor-main { width: 100%; max-width: 960px; max-height: 60vh; align-self: center; }
+.monitor-idle { display: flex; align-items: center; justify-content: center; }
+.scrub { display: flex; align-items: center; gap: 12px; }
+.scrub-track { position: relative; flex: 1; display: flex; }
+.scrub-track input { width: 100%; accent-color: var(--accent); }
+.scrub-skip { position: absolute; top: -4px; height: 4px; background: var(--muted); border-radius: 2px; }

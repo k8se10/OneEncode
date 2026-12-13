@@ -39,6 +39,8 @@ export interface PlayerSnapshot {
   notices: Notice[];
   /** The countdown before the first video, after Go Live. */
   opening?: { at: number } | null;
+  /** The last jump the streamer made in what's on; a player acts on each id once. */
+  seek: { id: number; to: number } | null;
 }
 
 export interface Programme {
@@ -76,6 +78,8 @@ const STANDBY_MS = 10 * 60_000;
 /** A change notice stays available this long for a player to show it. */
 const NOTICE_MS = 10 * 60_000;
 const DAY_MS = 86_400_000;
+/** How far back a rerun picks up after a live show cut into it, so viewers find their place. */
+const SPLIT_REWIND_SECONDS = 15;
 
 /** The video element's error codes that will never succeed on a retry. */
 const PERMANENT_ERRORS: Record<number, string> = {
@@ -112,6 +116,10 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
   const opening = () => onAir && clock.now() < startsAt;
   /** A change of programme the streamer has confirmed, counting down on screen. */
   let switching: { id: string; at: number } | null = null;
+  let jump: { id: number; to: number } | null = null;
+  let jumpId = clock.now();
+  /** A player takes a moment to act on a jump; until then its reports are about the old place. */
+  let settlesAt = 0;
   let notices: Array<Notice & { at: number }> = [];
   let noticeId = clock.now();
 
@@ -133,6 +141,8 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     current = item;
     resumeSaved = false;
     startAt = position = from;
+    jump = null;
+    settlesAt = 0;
     attempts = reload = 0;
     phase = "loading";
     lastProgress = clock.now();
@@ -253,7 +263,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     }
     const rest = store.data.interrupted;
     store.data.interrupted = null;
-    if (rest && playable(rest.id)) return begin(store.get(rest.id)!, Math.max(0, rest.position - 3), false);
+    if (rest && playable(rest.id)) return begin(store.get(rest.id)!, Math.max(0, rest.position - SPLIT_REWIND_SECONDS), false);
 
     let next: LibraryItem | undefined;
     while (!next && store.data.queue.length) {
@@ -365,7 +375,51 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     return true;
   }
 
+  /** Everything a player shows, without counting as one. */
+  function view(): PlayerSnapshot {
+    const now = clock.now();
+    const duration = current?.durationSeconds ?? 0;
+    const startedAt = current ? now - position * 1000 : null;
+    const endsAt = startedAt !== null && duration ? startedAt + duration * 1000 : null;
+    return {
+      channelName: store.data.channelName,
+      channelBug: store.data.channelBug,
+      startedAt,
+      endsAt,
+      ...announcements(),
+      opening: opening() ? { at: startsAt } : null,
+      seek: jump,
+      seq,
+      reload,
+      videoId: current?.id ?? null,
+      startSeconds: startAt,
+      paused: phase === "paused",
+      title: current ? onAirTitle(current) : "",
+      publishedText: current?.publishedText ?? "",
+      overlayEveryMinutes: store.data.overlayEveryMinutes,
+      next: nextProgramme(endsAt),
+    };
+  }
+
   return {
+    view,
+    /** Jump within what's on. False when nothing is. */
+    seek(seconds: number): boolean {
+      if (!current || !Number.isFinite(seconds)) return false;
+      const end = current.durationSeconds ? current.durationSeconds - 2 : Infinity;
+      const to = Math.floor(Math.max(0, Math.min(seconds, end)));
+      position = startAt = to;
+      jump = { id: ++jumpId, to };
+      settlesAt = clock.now() + 2000;
+      lastProgress = clock.now();
+      store.data.resumeSeconds = to;
+      store.save();
+      return true;
+    },
+    /** Ends the opening countdown now. */
+    skipOpening(): void {
+      startsAt = 0;
+    },
     /** `opensIn` holds an opening countdown first, so platforms and viewers catch up before the first video. */
     goOnAir(opensIn = 0): void {
       if (onAir) return;
@@ -444,27 +498,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     snapshot(): PlayerSnapshot {
       lastPoll = clock.now();
       wake();
-      const now = clock.now();
-      const duration = current?.durationSeconds ?? 0;
-      const startedAt = current ? now - position * 1000 : null;
-      const endsAt = startedAt !== null && duration ? startedAt + duration * 1000 : null;
-      return {
-        channelName: store.data.channelName,
-        channelBug: store.data.channelBug,
-        startedAt,
-        endsAt,
-        ...announcements(),
-        opening: opening() ? { at: startsAt } : null,
-        seq,
-        reload,
-        videoId: current?.id ?? null,
-        startSeconds: startAt,
-        paused: phase === "paused",
-        title: current ? onAirTitle(current) : "",
-        publishedText: current?.publishedText ?? "",
-        overlayEveryMinutes: store.data.overlayEveryMinutes,
-        next: nextProgramme(endsAt),
-      };
+      return view();
     },
 
     event(eventSeq: number, type: PlayerEvent, value: number): void {
@@ -478,8 +512,9 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
           if (phase !== "paused") phase = "playing";
           break;
         case "progress":
-          position = value;
           lastProgress = clock.now();
+          if (clock.now() < settlesAt) break;
+          position = value;
           if (phase === "loading") phase = "playing";
           if (position % 5 === 0) {
             store.data.resumeSeconds = position;
@@ -625,6 +660,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
         upNext: upNext(5),
         hold: store.data.hold,
         switching,
+        opening: opening() ? startsAt : null,
         onAir,
         interrupted: store.data.interrupted,
         schedule: airings(clock.now(), clock.now() + 7 * DAY_MS).map((o) => ({

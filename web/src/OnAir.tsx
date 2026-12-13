@@ -39,7 +39,7 @@ export function ChannelAir({ token, reruns, status, run }: { token: string; reru
         {reruns.onAir
           ? "The channel is playing."
           : ready
-            ? "Nothing plays until you go live. Use Preview to check things first."
+            ? "Nothing plays until you go live. Use the monitor below to check things first."
             : "Download a stream first."}
       </span>
       {reruns.onAir ? (

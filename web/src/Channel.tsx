@@ -7,6 +7,7 @@ import { Screens } from "./Screens";
 import { ChannelAir } from "./OnAir";
 import type { StatusResponse } from "./api";
 import { ConfirmSwitch, PendingSwitch } from "./Switch";
+import { Monitor, playerUrl } from "./Monitor";
 
 export function useReruns(token: string) {
   const [reruns, setReruns] = useState<RerunStatus | null>(null);
@@ -33,8 +34,6 @@ function clockTime(seconds: number): string {
   return `${h}:${String(m).padStart(2, "0")}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 }
 
-/** The player page on this same server. "localhost" because YouTube's embed expects a real host name. */
-const playerUrl = () => `http://localhost:${location.port || "4771"}/player`;
 const LABELS: Array<[Label, string]> = [
   ["repeat", "Repeat"],
   ["music", "Music"],
@@ -48,15 +47,14 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
   // A large channel has a thousand videos; drawing them all every couple of seconds crawls.
   const [shown, setShown] = useState(40);
   const [notice, setNotice] = useState<string | null>(null);
-  /** null is closed; "" follows the channel; otherwise a video's id. */
-  const [preview, setPreview] = useState<string | null>(null);
+  /** null follows the channel; "" watches what would play; otherwise a video's id. */
+  const [look, setLook] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (!reruns) return <p className="hint">Loading…</p>;
 
   const byId = new Map(reruns.items.map((item) => [item.id, item]));
-  const current = reruns.current ? byId.get(reruns.current) : undefined;
 
   const run = async (action: () => Promise<unknown>) => {
     setError(null);
@@ -75,6 +73,11 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
       setLinks("");
     });
 
+  const watch = (id: string) => {
+    setLook(id);
+    requestAnimationFrame(() => document.getElementById("monitor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
   const matches = reruns.items
     .filter((item) => item.title.toLowerCase().includes(search.toLowerCase()))
     // What can actually play comes first.
@@ -84,23 +87,6 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
     <div className="stack">
       {error && <div className="alert">{error}</div>}
 
-      {preview !== null && (
-        <div className="modal-back" onClick={() => setPreview(null)}>
-          <div className="modal preview-modal stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <div className="panel-row">
-              <h2>{preview ? (byId.get(preview)?.title ?? "Preview") : "Channel preview"}</h2>
-              <button className="btn small push" onClick={() => setPreview(null)}>
-                Close
-              </button>
-            </div>
-            <div className="monitor">
-              <iframe title="Channel preview" allow="autoplay" src={`${playerUrl()}?preview=1${preview ? `&video=${encodeURIComponent(preview)}` : ""}`} />
-            </div>
-            <span className="hint">Click the picture for sound. This doesn't change what OBS is showing.</span>
-          </div>
-        </div>
-      )}
-
       {confirming && (
         <ConfirmSwitch key={confirming} token={token} id={confirming} title={byId.get(confirming)?.title ?? ""} onAir={reruns.onAir} run={run} onClose={() => setConfirming(null)} />
       )}
@@ -109,35 +95,10 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
       <ChannelAir token={token} reruns={reruns} status={status} run={run} />
       {reruns.onAir && <LiveControls token={token} reruns={reruns} run={run} />}
 
+      <Monitor token={token} reruns={reruns} run={run} look={look} setLook={setLook} onPutOn={setConfirming} />
+
       <section className="panel stack">
-        <div className="panel-row">
-          <h2>On the channel</h2>
-          <button className="btn small push" disabled={!reruns.items.some((item) => item.file)} onClick={() => setPreview("")}>
-            Preview
-          </button>
-        </div>
-        {current ? (
-          <div className="panel-row">
-            <img className="thumb" src={thumbnail(current.id)} alt="" />
-            <div className="card-body">
-              <strong>{current.title}</strong>
-              <span className="readout">
-                {reruns.phase} · {clockTime(reruns.position)}
-                {current.durationSeconds ? ` / ${clockTime(current.durationSeconds)}` : ""}
-              </span>
-            </div>
-            <button className="btn" onClick={() => run(() => rerunAction(token, reruns.phase === "paused" ? "resume" : "pause"))}>
-              {reruns.phase === "paused" ? "Resume" : "Pause"}
-            </button>
-            <button className="btn" onClick={() => run(() => rerunAction(token, "skip"))}>
-              Skip
-            </button>
-          </div>
-        ) : (
-          <p className="hint">
-            {reruns.items.length ? "Nothing on. Press Go Live when you're ready." : "Import and download some of your past streams to get started."}
-          </p>
-        )}
+        <h2>In OBS</h2>
         <div className={`check ${reruns.playerConnected ? "ok" : ""}`}>
           <span className="lamp" />
           {reruns.playerConnected ? "OBS is showing the channel." : "Player not open. In OBS add a Browser source (1920×1080) with this address:"}
@@ -308,7 +269,7 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
                 Download
               </button>
             )}
-            <button className="btn small" disabled={!item.file} onClick={() => setPreview(item.id)}>
+            <button className="btn small" disabled={!item.file} onClick={() => watch(item.id)}>
               Preview
             </button>
             <button className="btn small" disabled={!item.file} onClick={() => setConfirming(item.id)}>

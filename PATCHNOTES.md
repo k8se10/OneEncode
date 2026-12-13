@@ -4,6 +4,8 @@
 
 ### What's New
 
+- **One monitor with full control.** The pop-up preview is now a screen on the Channel tab. On air it shows what viewers see, and you can drag to any point, jump 10 or 60 seconds, pause, start again or move to the next video, end the opening countdown early or make a waiting change at once. Off air, or while looking at another video, the same controls move only the monitor.
+- **A split rerun backs up 15 seconds.** After a live show cuts in, the rerun picks up 15 seconds before the point it was cut.
 - **The preview carries on.** When a video finishes in the preview it moves to the next one instead of waiting on the "coming up" card.
 - **Uploads are imported too**, not only past live streams. They play without a Repeat tag.
 - **Control what's in rotation.** Remove a video from Up next and it stays out until you put it back, or leave whole kinds out (games, music, talk and tech).
