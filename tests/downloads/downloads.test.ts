@@ -102,8 +102,8 @@ describe("downloading your own videos", () => {
 
 describe("yt-dlp arguments", () => {
   it("chooses resolution before frame rate", () => {
-    expect(formatArgs({ height: 0, fps: 0 })).toContain("res,fps,br");
-    expect(formatArgs({ height: 1080, fps: 30 })).toContain("res:1080,fps:30,br");
+    expect(formatArgs({ height: 0, fps: 0 })).toContain("res,fps,proto,br");
+    expect(formatArgs({ height: 1080, fps: 30 })).toContain("res:1080,fps:30,proto,br");
   });
 
   it("accepts only YouTube channel addresses", () => {

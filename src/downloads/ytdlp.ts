@@ -18,9 +18,10 @@ export const FRAME_RATES: Quality["fps"][] = [0, 60, 30];
 /**
  * Resolution is chosen first, then frame rate within it, so asking for 30 fps
  * never silently drops to a tiny picture: see downloads.ts for the conversion.
+ * Direct files come before streaming playlists, whose size is only a peak guess.
  */
 export function formatArgs({ height, fps }: Quality): string[] {
-  const sort = [height ? `res:${height}` : "res", fps ? `fps:${fps}` : "fps", "br"].join(",");
+  const sort = [height ? `res:${height}` : "res", fps ? `fps:${fps}` : "fps", "proto", "br"].join(",");
   return ["-f", "bv*+ba/b", "-S", sort, "--merge-output-format", "mp4/webm/mkv"];
 }
 
