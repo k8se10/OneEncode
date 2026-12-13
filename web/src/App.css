@@ -337,6 +337,7 @@ body { background: radial-gradient(900px 420px at 12% -8%, rgba(124, 58, 237, 0.
 .scroll-list { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; padding-right: 6px; }
 .scroll-list > * { flex: none; }
 .scroll-list > * > .readout { min-width: 2ch; }
+.transport-end { flex-basis: 100%; }
 .scrub { display: flex; align-items: center; gap: 12px; }
 .scrub-track { position: relative; flex: 1; display: flex; }
 .scrub-track input { width: 100%; accent-color: var(--accent); }

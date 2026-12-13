@@ -48,6 +48,12 @@ Nothing plays until you press **Go Live** on the Channel tab. It:
 
 **Stop the channel** ends it and keeps your place in the video that was on.
 
+### Ending by itself
+
+Switch on **End the stream when the queue runs out** to leave it unattended. After the last queued video the channel shows a closing card for 30 seconds, goes off air and OneEncode stops sending to your platforms. A live show or slot due within 15 minutes keeps it going.
+
+This only ends streams that **OneEncode sends**: set the platform up in OneEncode and stream from OBS into OneEncode. On YouTube, keep **Auto-stop** on in the stream's settings so the broadcast closes about a minute after the video stops.
+
 ## The monitor
 
 The screen on the Channel tab.

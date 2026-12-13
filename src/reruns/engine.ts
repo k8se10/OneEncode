@@ -39,6 +39,8 @@ export interface PlayerSnapshot {
   notices: Notice[];
   /** The countdown before the first video, after Go Live. */
   opening?: { at: number } | null;
+  /** Set while the closing card is up; the stream ends at this time. */
+  signOff: { at: number } | null;
   /** The last jump the streamer made in what's on; a player acts on each id once. */
   seek: { id: number; to: number } | null;
 }
@@ -67,6 +69,8 @@ export interface EngineOptions {
   available?: (item: LibraryItem) => boolean;
   /** The app starts off air and waits for the streamer. */
   startsOnAir?: boolean;
+  /** Called once the channel has signed off, to stop sending to platforms. */
+  onEnd?: () => void;
 }
 
 /** Without a poll for this long, no player is on screen: don't burn videos or retries. */
@@ -80,6 +84,10 @@ const NOTICE_MS = 10 * 60_000;
 const DAY_MS = 86_400_000;
 /** How far back a rerun picks up after a live show cut into it, so viewers find their place. */
 const SPLIT_REWIND_SECONDS = 15;
+/** How long the closing card shows before the stream is ended. */
+const SIGN_OFF_MS = 30_000;
+/** A slot this close keeps the stream up; reruns fill the gap. */
+const SLOT_SOON_MS = 15 * 60_000;
 
 /** The video element's error codes that will never succeed on a retry. */
 const PERMANENT_ERRORS: Record<number, string> = {
@@ -120,6 +128,9 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
   let jumpId = clock.now();
   /** A player takes a moment to act on a jump; until then its reports are about the old place. */
   let settlesAt = 0;
+  /** Something has been on since the channel went on air. */
+  let started = false;
+  let signOffAt = 0;
   let notices: Array<Notice & { at: number }> = [];
   let noticeId = clock.now();
 
@@ -143,6 +154,8 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     startAt = position = from;
     jump = null;
     settlesAt = 0;
+    started = true;
+    signOffAt = 0;
     attempts = reload = 0;
     phase = "loading";
     lastProgress = clock.now();
@@ -184,8 +197,9 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
 
   /** Take the video off air for a live show, remembering where it got to. */
   function split(): void {
-    // Live wins over a change that was counting down.
+    // Live wins over a change that was counting down, or a stream about to end.
     switching = null;
+    signOffAt = 0;
     if (!current) return;
     store.data.interrupted = { id: current.id, position };
     current = null;
@@ -250,7 +264,9 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     if (scheduled && (scheduled.slot.kind === "live" || (endsAt !== null && scheduled.start <= endsAt + 60_000))) {
       return { kind: scheduled.slot.kind, videoId: scheduled.slot.videoId, title: slotTitle(scheduled.slot), at: scheduled.start };
     }
-    const id = store.data.delayed[0] ?? store.data.interrupted?.id ?? upNext(1)[0]?.id;
+    // A stream that ends with its queue mustn't promise viewers more.
+    const ending = store.data.endWhenDone && !store.data.queue.some(playable);
+    const id = store.data.delayed[0] ?? store.data.interrupted?.id ?? (ending ? undefined : upNext(1)[0]?.id);
     const item = id ? store.get(id) : undefined;
     if (item) return { kind: "rerun", videoId: item.id, title: onAirTitle(item), at: endsAt };
     return scheduled ? { kind: scheduled.slot.kind, videoId: scheduled.slot.videoId, title: slotTitle(scheduled.slot), at: scheduled.start } : null;
@@ -270,6 +286,8 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       const id = store.data.queue.shift()!;
       if (playable(id)) next = store.get(id);
     }
+    const now = clock.now();
+    if (!next && store.data.endWhenDone && started && !pending(now, now + SLOT_SOON_MS).length) return signOff();
     if (!next) {
       const [first] = upNext(1);
       if (first) next = store.get(first.id);
@@ -278,6 +296,36 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     next ??= rotation()[0] ?? playableItems()[0];
     if (next) begin(next, 0, true);
     else stop();
+  }
+
+  function signOff(): void {
+    current = null;
+    switching = null;
+    phase = "idle";
+    seq++;
+    store.data.currentId = null;
+    store.save();
+    signOffAt = clock.now() + SIGN_OFF_MS;
+    console.log("[oneencode] reruns: nothing left queued; ending the stream shortly");
+  }
+
+  /** Stops the channel, keeping the place in the video that was on. */
+  function stopChannel(): void {
+    onAir = false;
+    startsAt = 0;
+    signOffAt = 0;
+    started = false;
+    switching = null;
+    store.data.hold = null;
+    if (current) {
+      store.data.currentId = current.id;
+      store.data.resumeSeconds = position;
+      current = null;
+      resumeSaved = true;
+      seq++;
+    }
+    phase = "idle";
+    store.save();
   }
 
   /** Queued videos first, then smart picks that stay put until used or reshuffled. */
@@ -310,7 +358,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
 
   /** Puts something on once a player is there to show it, resuming where a restart left off. */
   function wake(): void {
-    if (!onAir || opening() || current || store.data.hold) return;
+    if (!onAir || opening() || current || store.data.hold || signOffAt) return;
     const saved = store.data.currentId ? store.get(store.data.currentId) : undefined;
     if (saved && canPlay(saved) && resumeSaved) begin(saved, Math.max(0, store.data.resumeSeconds - 3), false);
     else if (playableItems().length) advance();
@@ -399,6 +447,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       endsAt,
       ...announcements(),
       opening: opening() ? { at: startsAt } : null,
+      signOff: signOffAt ? { at: signOffAt } : null,
       seek: jump,
       seq,
       reload,
@@ -435,24 +484,10 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     goOnAir(opensIn = 0): void {
       if (onAir) return;
       onAir = true;
+      started = false;
       startsAt = clock.now() + opensIn * 1000;
     },
-    /** Stops the channel, keeping the place in the video that was on. */
-    goOffAir(): void {
-      onAir = false;
-      startsAt = 0;
-      switching = null;
-      store.data.hold = null;
-      if (current) {
-        store.data.currentId = current.id;
-        store.data.resumeSeconds = position;
-        current = null;
-        resumeSaved = true;
-        seq++;
-      }
-      phase = "idle";
-      store.save();
-    },
+    goOffAir: stopChannel,
     onAir: announcements,
     addSlot(input: SlotInput): Slot {
       checkSlot(input);
@@ -566,6 +601,18 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     tick(): void {
       if (!onAir || opening()) return;
       runSchedule();
+      if (signOffAt) {
+        // Queuing something, or changing your mind, keeps the stream going.
+        if (store.data.queue.some(playable) || !store.data.endWhenDone) {
+          signOffAt = 0;
+          advance();
+        } else if (clock.now() >= signOffAt) {
+          stopChannel();
+          console.log("[oneencode] reruns: the stream has ended");
+          options.onEnd?.();
+          return;
+        }
+      }
       if (switching && clock.now() >= switching.at) {
         const item = store.get(switching.id);
         switching = null;

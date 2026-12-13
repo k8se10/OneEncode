@@ -73,6 +73,8 @@ export interface RerunData {
   /** Broad kinds the channel isn't to pick for itself. */
   leftOut: string[];
   screens: TaughtScreen[];
+  /** Stop streaming once nothing is left queued or due, instead of picking more. */
+  endWhenDone: boolean;
   /** Scheduled YouTube streams the streamer said aren't live shows. */
   ignoredUpcoming: string[];
 }
@@ -107,6 +109,7 @@ function empty(): RerunData {
     leftOut: [],
     screens: [],
     ignoredUpcoming: [],
+    endWhenDone: false,
   };
 }
 

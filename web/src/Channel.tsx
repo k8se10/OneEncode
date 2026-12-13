@@ -179,6 +179,7 @@ export function Channel({ token, status }: { token: string; status: StatusRespon
 
       {reruns.upNext.length > 0 && (
         <section className="panel stack">
+          {reruns.endWhenDone && <span className="hint warn">The stream ends after what you've queued. Lock in a video to include it.</span>}
           <div className="panel-row">
             <h2>Up next</h2>
             <button className="btn small push" onClick={() => run(() => rerunAction(token, "reshuffle"))}>

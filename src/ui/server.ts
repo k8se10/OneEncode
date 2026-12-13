@@ -43,6 +43,7 @@ export function startUiServer(
   liveState.start();
 
   const reruns = startReruns();
+  reruns.whenStreamEnds(() => void pipeline.disarm().catch((err: Error) => console.error(`[oneencode] couldn't stop the platforms: ${err.message}`)));
 
   const app = express();
   app.use(express.json());

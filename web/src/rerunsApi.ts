@@ -58,6 +58,8 @@ export interface RerunStatus {
   onAir: boolean;
   leftOut: string[];
   openingSeconds: number;
+  /** The stream ends itself once the queue runs out. */
+  endWhenDone: boolean;
   switching: { id: string; at: number } | null;
   /** The size of each downloaded file. */
   fileBytes: Record<string, number>;
@@ -141,7 +143,7 @@ export const addReruns = async (token: string, text: string): Promise<{ added: n
 
 export const saveRerunSettings = async (
   token: string,
-  settings: { overlayEveryMinutes?: number; channelName?: string; channelBug?: boolean; theme?: string; overrides?: Record<string, StyleValue>; label?: Label },
+  settings: { endWhenDone?: boolean; overlayEveryMinutes?: number; channelName?: string; channelBug?: boolean; theme?: string; overrides?: Record<string, StyleValue>; label?: Label },
 ): Promise<void> => {
   await request(token, "/settings", settings);
 };

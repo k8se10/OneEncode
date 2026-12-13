@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { armBroadcast, disarmBroadcast, restartLeg, type StatusResponse } from "./api";
 import { platformOfLeg } from "./platforms";
-import { channelAir, type RerunStatus } from "./rerunsApi";
+import { channelAir, saveRerunSettings, type RerunStatus } from "./rerunsApi";
 
 type Run = (action: () => Promise<unknown>) => Promise<void>;
 
@@ -51,6 +51,18 @@ export function ChannelAir({ token, reruns, status, run }: { token: string; reru
           Go Live
         </button>
       )}
+
+      <label className="panel-row hint transport-end">
+        <input type="checkbox" checked={reruns.endWhenDone} onChange={(e) => run(() => saveRerunSettings(token, { endWhenDone: e.target.checked }))} />
+        End the stream when the queue runs out
+        {reruns.endWhenDone && (
+          <span className={platforms.length ? "" : "warn"}>
+            {platforms.length
+              ? `(${reruns.queue.length} queued. A closing card shows, then OneEncode stops sending.)`
+              : "OneEncode isn't sending to any platform, so it can't end your stream. Add it under Platforms and stream from OBS into OneEncode."}
+          </span>
+        )}
+      </label>
 
       {confirming && (
         <div className="modal-back" onClick={() => setConfirming(false)}>

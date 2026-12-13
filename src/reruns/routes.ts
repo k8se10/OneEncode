@@ -57,7 +57,8 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   const store = createRerunStore(dataFile);
   /** The channel plays downloaded files only. */
   const onDisk = (item: LibraryItem) => !!item.file && fs.existsSync(item.file);
-  const engine = createEngine(store, { available: onDisk, startsOnAir: false });
+  let endStream = () => {};
+  const engine = createEngine(store, { available: onDisk, startsOnAir: false, onEnd: () => endStream() });
   const screens = createScreens(store);
   // A new download is checked for waiting screens straight away, as are any that were missed.
   const downloads = createDownloads(store, undefined, (id) => void screens.scan([id]));
@@ -215,6 +216,7 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       label: store.data.label,
       leftOut: store.data.leftOut,
       openingSeconds: store.data.openingSeconds,
+      endWhenDone: store.data.endWhenDone,
       look: { theme: store.data.look.theme, overrides: cleanOverrides(store.data.look.overrides) },
       lookOptions: {
         fields: FIELDS,
@@ -266,7 +268,8 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     res.json({ added, found: ids.length });
   });
   control.post("/settings", (req, res) => {
-    const { overlayEveryMinutes, channelName, channelBug, theme, overrides, label } = (req.body ?? {}) as Record<string, unknown>;
+    const { overlayEveryMinutes, channelName, channelBug, theme, overrides, label, endWhenDone } = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof endWhenDone === "boolean") store.data.endWhenDone = endWhenDone;
     if (isLabel(label)) store.data.label = label;
     // Choosing a theme starts from it cleanly.
     if (typeof theme === "string" && THEME_KEYS.includes(theme)) store.data.look = { theme, overrides: {} };
@@ -491,7 +494,10 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     });
   }
 
-  return { store, engine, player, control, close: () => {
+  /** What stops the platforms once the channel signs off. */
+  const whenStreamEnds = (stop: () => void) => (endStream = stop);
+
+  return { store, engine, player, control, whenStreamEnds, close: () => {
     clearInterval(ticker);
     clearInterval(looking);
     clearTimeout(firstLook);
