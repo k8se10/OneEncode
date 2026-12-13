@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { clearStoredToken, fetchStatus, getStoredToken, storeToken } from "./api";
+import { Channel } from "./Channel";
 import { Home } from "./Home";
 import { Pipeline } from "./Pipeline";
 import { Platforms } from "./PlatformsPage";
@@ -63,7 +64,7 @@ function LoginGate({ onAuthed }: { onAuthed: (token: string) => void }) {
   );
 }
 
-type Tab = "home" | "platforms" | "pipeline";
+type Tab = "home" | "channel" | "platforms" | "pipeline";
 
 function Dashboard({ token, onAuthLost }: { token: string; onAuthLost: () => void }) {
   const { status, error, refresh } = useStatus(token, onAuthLost);
@@ -96,6 +97,7 @@ function Dashboard({ token, onAuthLost }: { token: string; onAuthLost: () => voi
 
   const tabs: Array<[Tab, string]> = [
     ["home", "Home"],
+    ["channel", "Channel"],
     ["platforms", "Platforms"],
     ...(advanced ? [["pipeline", "Pipeline"] as [Tab, string]] : []),
   ];
@@ -132,7 +134,15 @@ function Dashboard({ token, onAuthLost }: { token: string; onAuthLost: () => voi
       ) : setupOpen ? (
         <Wizard token={token} status={status} onClose={closeSetup} />
       ) : tab === "home" ? (
-        <Home token={token} status={status} refresh={refresh} goToPlatforms={() => setTab("platforms")} />
+        <Home
+          token={token}
+          status={status}
+          refresh={refresh}
+          goToPlatforms={() => setTab("platforms")}
+          goToChannel={() => setTab("channel")}
+        />
+      ) : tab === "channel" ? (
+        <Channel token={token} />
       ) : tab === "platforms" ? (
         <Platforms token={token} armed={status.broadcastArmed} />
       ) : (

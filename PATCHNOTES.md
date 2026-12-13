@@ -4,6 +4,7 @@
 
 ### What's New
 
+- **Rerun channel (first version).** A Channel tab keeps a library of your past streams, picks what plays next (avoiding recent repeats, with the reason shown), lets you lock in or reorder by queueing, and shows an "up next" overlay. In OBS, add a Browser source pointing at `http://localhost:4771/player`. Videos are added by pasting links; importing a whole channel comes with the desktop app.
 - **Redesigned dashboard.** Home shows a live preview of what OBS is sending, one **Go Live** button with a confirmation, and a plain status card per platform. A Platforms tab adds a destination from just its stream key, with quality presets and a recommendation based on your upload speed. A setup guide walks new users through OBS and their first platform. The old controls and config editor are under **Advanced**.
 - **Disk protection.** The dashboard warns when space is low, and recording stops before the disk fills while live destinations carry on. Deleting old recordings is off unless you turn it on (`diskGuard` in the config).
 

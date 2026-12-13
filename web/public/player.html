@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OneEncode reruns</title>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none;
+               font-family: "Segoe UI", system-ui, sans-serif; color: #fff; }
+  #stage { position: fixed; inset: 0; }
+  /* The embed is display-only: nothing on it can be hovered or clicked, so no YouTube UI pops up on stream. */
+  #player, #player iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+  #slate { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center;
+           justify-content: center; text-align: center; transition: opacity .6s ease;
+           background: radial-gradient(ellipse at center, #1b2433 0%, #0a0d14 75%); }
+  #slate.hidden { opacity: 0; }
+  #slate .tag { letter-spacing: .35em; font-size: 2.2vmin; color: #7aa7ff; margin-bottom: 3vmin; }
+  #slate .title { font-size: 5vmin; font-weight: 600; max-width: 80vw; line-height: 1.2; }
+  #slate .sub { margin-top: 2.5vmin; font-size: 2.6vmin; color: #9aa6bd; }
+  #next { position: fixed; z-index: 5; right: 3vmin; bottom: 3vmin; display: flex; gap: 2vmin; align-items: center;
+          max-width: 60vw; padding: 1.6vmin 2vmin; background: rgba(8, 10, 16, .72); border-left: .5vmin solid #ff453a;
+          opacity: 0; transform: translateY(2vmin); transition: opacity .5s ease, transform .5s ease; }
+  #next.shown { opacity: 1; transform: none; }
+  #next img { width: 17vmin; aspect-ratio: 16 / 9; object-fit: cover; }
+  #next .tag { font-size: 1.6vmin; letter-spacing: .25em; color: #9aa6bd; }
+  #next .title { font-size: 2.4vmin; font-weight: 600; margin-top: .6vmin; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="player"></div></div>
+<div id="next"><img id="nextThumb" alt=""><div><div class="tag" id="nextTag"></div><div class="title" id="nextTitle"></div></div></div>
+<div id="slate"><div class="tag" id="tag">STARTING</div><div class="title" id="title">Stand by</div><div class="sub" id="sub"></div></div>
+<script>
+(function () {
+  const OVERLAY_SHOWN_MS = 12000;
+  const $ = (id) => document.getElementById(id);
+  let player = null, ready = false;
+  let seq = -1, reload = -1, videoId = null, paused = false, latest = null, pending = null;
+  let lastOverlay = Date.now(), durationSentFor = null;
+
+  function post(type, value) {
+    fetch('/player-api/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-OneEncode-Player': '1' },
+      body: JSON.stringify({ seq: seq, type: type, value: value | 0 })
+    }).catch(() => {});
+  }
+  function showSlate(tag, title, sub) {
+    $('tag').textContent = tag; $('title').textContent = title || ''; $('sub').textContent = sub || '';
+    $('slate').classList.remove('hidden');
+  }
+
+  function showNext() {
+    const next = latest && latest.next;
+    $('nextTag').textContent = next ? 'UP NEXT · RERUN' : 'UP NEXT';
+    $('nextTitle').textContent = next ? next.title : 'No stream planned';
+    $('nextThumb').style.display = next ? '' : 'none';
+    if (next) $('nextThumb').src = 'https://i.ytimg.com/vi/' + encodeURIComponent(next.id) + '/mqdefault.jpg';
+    $('next').classList.add('shown');
+    setTimeout(() => $('next').classList.remove('shown'), OVERLAY_SHOWN_MS);
+  }
+
+  window.onYouTubeIframeAPIReady = function () {
+    player = new YT.Player('player', {
+      width: '100%', height: '100%',
+      playerVars: { autoplay: 1, controls: 0, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, origin: location.origin },
+      events: {
+        onReady: () => { ready = true; if (pending) { load(pending); pending = null; } },
+        onStateChange: (e) => {
+          if (e.data === YT.PlayerState.PLAYING) { $('slate').classList.add('hidden'); post('playing', 0); }
+          else if (e.data === YT.PlayerState.ENDED) { showSlate('UP NEXT', 'Loading the next rerun…'); post('ended', 0); }
+        },
+        onError: (e) => { showSlate('ONE MOMENT', 'Finding the next rerun…'); post('error', e.data); }
+      }
+    });
+  };
+  const script = document.createElement('script');
+  script.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(script);
+
+  function load(state) { player.loadVideoById({ videoId: state.videoId, startSeconds: state.startSeconds || 0 }); }
+
+  async function poll() {
+    try {
+      const res = await fetch('/player-api/state', { signal: AbortSignal.timeout(4000) });
+      const state = await res.json();
+      latest = state;
+      if (!state.videoId) {
+        if (videoId && ready) player.stopVideo();
+        videoId = null; seq = state.seq;
+        showSlate('STAND BY', 'Nothing scheduled right now');
+        return;
+      }
+      if (state.seq !== seq || state.reload !== reload) {
+        const changed = state.videoId !== videoId || state.reload !== reload;
+        seq = state.seq; reload = state.reload;
+        if (changed) {
+          videoId = state.videoId; durationSentFor = null;
+          showSlate('UP NEXT', state.title, state.publishedText);
+          if (ready) load(state); else pending = state;
+        }
+      }
+      if (!ready) return;
+      if (state.paused && !paused) { paused = true; player.pauseVideo(); }
+      else if (!state.paused && paused) { paused = false; player.playVideo(); }
+    } catch (e) { /* server briefly unreachable: keep playing what we have */ }
+  }
+  setInterval(poll, 1000);
+  poll();
+
+  // Heartbeat: the stall watchdog relies on this to know the video is really advancing.
+  setInterval(() => {
+    if (!ready || !player.getPlayerState || player.getPlayerState() !== 1) return;
+    post('progress', Math.floor(player.getCurrentTime()));
+    const duration = Math.floor(player.getDuration() || 0);
+    if (duration && durationSentFor !== videoId) { durationSentFor = videoId; post('duration', duration); }
+    const every = latest && latest.overlayEveryMinutes * 60000;
+    if (every && Date.now() - lastOverlay >= every) { lastOverlay = Date.now(); showNext(); }
+  }, 1000);
+})();
+</script>
+</body>
+</html>

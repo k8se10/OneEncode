@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { armBroadcast, disarmBroadcast, restartLeg, stopLeg, type LegRow, type StatusResponse } from "./api";
+import { useReruns } from "./Channel";
 import { legStatus, platformOfLeg } from "./platforms";
 
 const legName = (leg: LegRow) => (leg.type === "local-file" ? "Recording" : (platformOfLeg(leg.id)?.name ?? leg.id));
@@ -33,16 +34,20 @@ export function Home({
   status,
   refresh,
   goToPlatforms,
+  goToChannel,
 }: {
   token: string;
   status: StatusResponse;
   refresh: () => Promise<void>;
   goToPlatforms: () => void;
+  goToChannel: () => void;
 }) {
+  const { reruns } = useReruns(token);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const title = (id: string | null | undefined) => reruns?.items.find((item) => item.id === id)?.title;
   const platforms = status.legs.filter((l) => l.type === "rtmp-push" && l.enabled);
   const recordings = status.legs.filter((l) => l.type === "local-file" && l.enabled);
   const armed = status.broadcastArmed;
@@ -103,6 +108,19 @@ export function Home({
           )}
         </div>
         {error && <div className="alert">{error}</div>}
+
+        {reruns && reruns.items.length > 0 && (
+          <div className="panel panel-row">
+            <div className="card-body">
+              <h2>Rerun channel</h2>
+              <span>Now: {title(reruns.current) ?? "nothing on"}</span>
+              <span className="muted">Next: {title(reruns.upNext[0]?.id) ?? "nothing planned"}</span>
+            </div>
+            <button className="btn small" onClick={goToChannel}>
+              Open
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="home-side">

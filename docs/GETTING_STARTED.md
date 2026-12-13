@@ -172,3 +172,13 @@ While a broadcast is on, platforms reconnect by themselves, including when OBS s
 
 - [`docs/CONFIGURATION.md`](./CONFIGURATION.md) — full rendition/leg schema, encoder selection and NVENC session limits, rendition dedup, and per-platform notes.
 - [`docs/TROUBLESHOOTING.md`](./TROUBLESHOOTING.md) — common problems and their fixes.
+
+## Rerun channel
+
+Play your past streams while you are away.
+
+1. Open the **Channel** tab and paste YouTube links to your past streams, one per line.
+2. In OBS, add a **Browser** source, set it to 1920x1080, and use `http://localhost:4771/player`. Tick **Control audio via OBS** so you can hear and mix it.
+3. The channel starts as soon as OBS shows the source. Stream from OBS as usual.
+
+Videos whose owner disallows embedding are skipped and marked in the library. The player only works on the same PC as OneEncode for now.

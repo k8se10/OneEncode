@@ -44,7 +44,12 @@ input, select { font: inherit; color: var(--text); background: var(--bg); border
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .stack.narrow { max-width: 760px; margin: 0 auto; }
 .stack p, .stack ul { margin: 0; }
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; gap: 8px; align-items: center; }
+.push { margin-left: auto; }
+.thumb { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; background: #000; border-radius: 2px; }
+.thumb.small { width: 72px; }
+.narrow-input { width: 80px; }
+textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 8px 10px; resize: vertical; }
 .hint { color: var(--muted); font-size: 0.85rem; }
 .hint.warn { color: var(--warn); }
 .muted { color: var(--muted); font-size: 0.9em; }

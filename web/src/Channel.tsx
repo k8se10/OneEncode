@@ -1,0 +1,184 @@
+import { useCallback, useEffect, useState } from "react";
+import { addReruns, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, type RerunStatus } from "./rerunsApi";
+
+export function useReruns(token: string) {
+  const [reruns, setReruns] = useState<RerunStatus | null>(null);
+  const refresh = useCallback(async () => {
+    try {
+      setReruns(await fetchReruns(token));
+    } catch {
+      // The dashboard's own status poll already reports an unreachable server.
+    }
+  }, [token]);
+  useEffect(() => {
+    void refresh();
+    const poll = setInterval(refresh, 2000);
+    return () => clearInterval(poll);
+  }, [refresh]);
+  return { reruns, refresh };
+}
+
+const thumbnail = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`;
+
+function clockTime(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return `${h}:${String(m).padStart(2, "0")}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+}
+
+/** The player page on this same server. "localhost" because YouTube's embed expects a real host name. */
+const playerUrl = () => `http://localhost:${location.port || "4771"}/player`;
+
+export function Channel({ token }: { token: string }) {
+  const { reruns, refresh } = useReruns(token);
+  const [links, setLinks] = useState("");
+  const [search, setSearch] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!reruns) return <p className="hint">Loading…</p>;
+
+  const byId = new Map(reruns.items.map((item) => [item.id, item]));
+  const current = reruns.current ? byId.get(reruns.current) : undefined;
+
+  const run = async (action: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+    await refresh();
+  };
+
+  const add = () =>
+    run(async () => {
+      const result = await addReruns(token, links);
+      setNotice(`Added ${result.added} video${result.added === 1 ? "" : "s"}.`);
+      setLinks("");
+    });
+
+  const matches = reruns.items.filter((item) => item.title.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div className="stack">
+      {error && <div className="alert">{error}</div>}
+
+      <section className="panel stack">
+        <h2>On the channel</h2>
+        {current ? (
+          <div className="panel-row">
+            <img className="thumb" src={thumbnail(current.id)} alt="" />
+            <div className="card-body">
+              <strong>{current.title}</strong>
+              <span className="readout">
+                {reruns.phase} · {clockTime(reruns.position)}
+                {current.durationSeconds ? ` / ${clockTime(current.durationSeconds)}` : ""}
+              </span>
+            </div>
+            <button className="btn" onClick={() => run(() => rerunAction(token, reruns.phase === "paused" ? "resume" : "pause"))}>
+              {reruns.phase === "paused" ? "Resume" : "Pause"}
+            </button>
+            <button className="btn" onClick={() => run(() => rerunAction(token, "skip"))}>
+              Skip
+            </button>
+          </div>
+        ) : (
+          <p className="hint">
+            {reruns.items.length ? "Starts when OBS opens the player below." : "Add some of your past streams to get started."}
+          </p>
+        )}
+        <div className={`check ${reruns.playerConnected ? "ok" : ""}`}>
+          <span className="lamp" />
+          {reruns.playerConnected ? "OBS is showing the channel." : "Player not open. In OBS add a Browser source (1920×1080) with this address:"}
+        </div>
+        <div className="copyable">
+          <code>{playerUrl()}</code>
+          <button className="btn small" onClick={() => void navigator.clipboard.writeText(playerUrl())}>
+            Copy
+          </button>
+        </div>
+        <label className="panel-row hint">
+          Show the "up next" overlay every
+          <input
+            type="number"
+            min="0"
+            max="240"
+            className="narrow-input"
+            defaultValue={reruns.overlayEveryMinutes}
+            onBlur={(e) => run(() => saveRerunSettings(token, Number(e.target.value)))}
+          />
+          minutes (0 turns it off)
+        </label>
+      </section>
+
+      {reruns.upNext.length > 0 && (
+        <section className="panel stack">
+          <div className="panel-row">
+            <h2>Up next</h2>
+            <button className="btn small push" onClick={() => run(() => rerunAction(token, "reshuffle"))}>
+              Reshuffle
+            </button>
+          </div>
+          {reruns.upNext.map((pick, index) => (
+            <div key={pick.id} className="panel-row">
+              <span className="readout">{index + 1}</span>
+              <div className="card-body">
+                <span>{byId.get(pick.id)?.title ?? pick.id}</span>
+                <span className="readout">{pick.reason}</span>
+              </div>
+              <button
+                className="btn small"
+                onClick={() => run(() => rerunItemAction(token, pick.id, reruns.queue.includes(pick.id) ? "unqueue" : "queue"))}
+              >
+                {reruns.queue.includes(pick.id) ? "Unqueue" : "Lock in"}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="panel stack">
+        <h2>Library · {reruns.items.length}</h2>
+        <textarea
+          rows={3}
+          value={links}
+          onChange={(e) => setLinks(e.target.value)}
+          placeholder="Paste YouTube links to your past streams, one per line"
+        />
+        <div className="actions">
+          <button className="btn primary" disabled={!links.trim()} onClick={add}>
+            Add videos
+          </button>
+          {notice && <span className="hint">{notice}</span>}
+        </div>
+        {reruns.items.length > 8 && <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" />}
+        {matches.map((item) => (
+          <div key={item.id} className="panel-row">
+            <img className="thumb small" src={thumbnail(item.id)} alt="" loading="lazy" />
+            <div className="card-body">
+              <span>{item.title}</span>
+              <span className={item.status === "flagged" ? "readout error" : "readout"}>
+                {item.status === "flagged" ? `skipped: ${item.flagReason}` : item.durationSeconds ? clockTime(item.durationSeconds) : ""}
+              </span>
+            </div>
+            {item.status === "flagged" && (
+              <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "unflag"))}>
+                Try again
+              </button>
+            )}
+            <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "play"))}>
+              Play now
+            </button>
+            <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "queue"))}>
+              Queue
+            </button>
+            <button className="btn small danger" onClick={() => run(() => rerunItemAction(token, item.id, "remove"))}>
+              Remove
+            </button>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
