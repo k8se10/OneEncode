@@ -1,7 +1,27 @@
 import { useState } from "react";
-import { downloadsPost, type RerunStatus } from "./rerunsApi";
+import { acceptTerms, downloadsPost, type RerunStatus } from "./rerunsApi";
 
 type Run = (action: () => Promise<unknown>) => Promise<void>;
+
+function Notice({ terms, onAccept }: { terms: RerunStatus["terms"]; onAccept: () => void }) {
+  const [agreed, setAgreed] = useState(false);
+  return (
+    <section className="panel stack live-panel">
+      <h2>{terms.title}</h2>
+      {terms.points.map((point) => (
+        <p key={point}>{point}</p>
+      ))}
+      <label>
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> {terms.agreement}
+      </label>
+      <div className="actions">
+        <button className="btn primary" disabled={!agreed} onClick={onAccept}>
+          Accept and continue
+        </button>
+      </div>
+    </section>
+  );
+}
 
 /** The streamer's own channel: prove it's theirs, import its streams, download copies. */
 export function MyVideos({ token, reruns, run }: { token: string; reruns: RerunStatus; run: Run }) {
@@ -19,6 +39,10 @@ export function MyVideos({ token, reruns, run }: { token: string; reruns: RerunS
     await run(action);
     setBusy(null);
   };
+
+  if (!reruns.terms.accepted) {
+    return <Notice terms={reruns.terms} onAccept={() => void run(() => acceptTerms(token, reruns.terms.version))} />;
+  }
 
   if (!owner) {
     return (

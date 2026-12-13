@@ -25,9 +25,9 @@ OneEncode decodes the source once and splits the decoded frames into per-renditi
 - **Desktop app with an installer** — OneEncode runs in its own window with a tray icon; closing the window leaves your streams running. The installer carries the dashboard, MediaMTX and FFmpeg, so the target PC needs nothing else.
 - **Zero-config first run** — no `config/legs.local.yaml` yet? A safe default (one local-file leg, no real credentials needed) is generated automatically so the app starts and proves the pipeline works, with a dashboard banner pointing you at real setup.
 
-## Rerun channel: account risk
+## Rerun channel
 
-The rerun channel draws graphics over YouTube's embedded player and starts each video muted behind a title card. YouTube's terms for embedded players do not allow this, so using it could put your YouTube or streaming accounts at risk. OneEncode asks you to accept that before the channel runs. Streaming and relaying are unaffected.
+The channel plays your past streams from files OneEncode has downloaded for you, with its own graphics, schedule and live handover. Downloading needs [yt-dlp](https://github.com/yt-dlp/yt-dlp), is limited to a channel you prove is yours, and is not allowed by YouTube's terms: OneEncode asks you to accept that risk first.
 
 ## How it fits together
 

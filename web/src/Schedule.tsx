@@ -117,7 +117,7 @@ export function Schedule({ token, reruns, run }: { token: string; reruns: RerunS
           {draft.kind === "rerun" ? (
             <select value={draft.videoId} onChange={(e) => change({ videoId: e.target.value })}>
               <option value="">Choose a video…</option>
-              {reruns.items.map((item) => (
+              {reruns.items.filter((item) => item.file).map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.title}
                 </option>

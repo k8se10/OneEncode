@@ -59,7 +59,7 @@ describe("rerun engine", () => {
   it("flags and skips a video that can't be embedded, without retrying", () => {
     const { store, engine } = setup();
     const first = engine.snapshot();
-    engine.event(first.seq, "error", 101);
+    engine.event(first.seq, "error", 4);
     expect(store.get(first.videoId!)?.status).toBe("flagged");
     expect(engine.snapshot().videoId).not.toBe(first.videoId);
   });
@@ -108,6 +108,15 @@ describe("rerun engine", () => {
     store.remove(ids[0]);
     engine.removed(ids[0]);
     expect(engine.snapshot().videoId).toBeNull();
+  });
+
+  it("only plays what has been downloaded", () => {
+    const { store } = setup();
+    const engine = createEngine(store, { clock, available: (item) => item.id === ids[1] });
+    expect(engine.snapshot().videoId).toBe(ids[1]);
+    expect(engine.playNow(ids[0])).toBe(false);
+    engine.skip();
+    expect(engine.snapshot().videoId).toBe(ids[1]);
   });
 
   it("offers what plays next for the overlay", () => {

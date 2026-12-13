@@ -177,13 +177,13 @@ While a broadcast is on, platforms reconnect by themselves, including when OBS s
 
 Play your past streams while you are away.
 
-**Read this first.** The channel draws graphics over YouTube's embedded player and starts each video muted behind a title card. YouTube's terms for embedded players do not allow this, so using it could put your accounts at risk, including suspension or loss of monetisation. The app asks you to accept that before the channel runs, and you use it at your own risk.
+The channel plays files downloaded to this PC (see **Downloading your own streams** below), not YouTube's player.
 
-1. Open the **Channel** tab and paste YouTube links to your past streams, one per line.
+1. Open the **Channel** tab, then import and download some of your past streams.
 2. In OBS, add a **Browser** source, set it to 1920x1080, and use `http://localhost:4771/player`. Tick **Control audio via OBS** so you can hear and mix it.
 3. The channel starts as soon as OBS shows the source. Stream from OBS as usual.
 
-Videos whose owner disallows embedding are skipped and marked in the library. The player only works on the same PC as OneEncode for now.
+A video that isn't downloaded stays in the library but doesn't play. The player only works on the same PC as OneEncode for now.
 
 ### Downloading your own streams
 
@@ -193,4 +193,4 @@ Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed and on your PATH; kee
 2. **Import my past streams** fills the library.
 3. Choose a quality, frame rate and folder, then **Download**. A 30 fps setting converts 60 fps streams after downloading.
 
-Only the verified channel's public and unlisted videos can be downloaded. Downloaded files are kept for you; the channel still plays through YouTube.
+Only the verified channel's public and unlisted videos can be downloaded. The channel plays these files.

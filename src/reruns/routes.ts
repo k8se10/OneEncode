@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import express, { Router, type Request, type Response, type NextFunction } from "express";
 import { createEngine, type PlayerEvent, type SlotInput } from "./engine.js";
@@ -53,14 +54,14 @@ function attempt(res: Response, change: () => void): void {
 export function startReruns(dataFile: string | null = path.resolve(process.cwd(), "state/reruns.json"), lookupTitle = fetchTitle) {
   const logo = createLogoStore(path.resolve(process.cwd(), "state"));
   const store = createRerunStore(dataFile);
-  const engine = createEngine(store);
+  /** The channel plays downloaded files only. */
+  const onDisk = (item: LibraryItem) => !!item.file && fs.existsSync(item.file);
+  const engine = createEngine(store, { available: onDisk });
   const downloads = createDownloads(store);
   const screens = createScreens(store);
-  /** Nothing plays, is scheduled or can be changed until the current risk notice is accepted. */
+  /** Downloading waits for the current risk notice to be accepted. */
   const accepted = () => store.data.acceptedTerms?.version === TERMS_VERSION;
-  const ticker = setInterval(() => {
-    if (accepted()) engine.tick();
-  }, 1000);
+  const ticker = setInterval(() => engine.tick(), 1000);
   ticker.unref();
 
   const genreOf = (item: LibraryItem | undefined) => (item ? (item.genre ?? genreFromTitle(item.title)) : null);
@@ -95,12 +96,6 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     });
   });
   player.get("/state", (_req, res) => {
-    if (!accepted()) {
-      // A plain stand-by card, without starting anything.
-      const { channelName, channelBug } = store.data;
-      res.json({ seq: 0, videoId: null, channelName, channelBug, look: resolveStyle(store.data.look, null), overlayEveryMinutes: 0, hold: null, countdown: null, notices: [], logo: null });
-      return;
-    }
     const state = engine.snapshot();
     res.json({
       ...state,
@@ -113,9 +108,18 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
   });
   /** For the transparent layer over the streamer's own camera: never touches the reruns. */
   player.get("/overlay", (_req, res) => {
-    const { channelName, channelBug, acceptedTerms } = store.data;
-    const onAir = accepted() && acceptedTerms ? engine.onAir() : { hold: null, countdown: null, notices: [] };
+    const { channelName, channelBug } = store.data;
+    const onAir = engine.onAir();
     res.json({ ...onAir, channelName, channelBug, look: resolveStyle(store.data.look, genreFromTitle(onAir.hold?.title ?? "")), logo: logo.current()?.version ?? null });
+  });
+  player.get("/media/:id", (req, res) => {
+    const item = store.get((req.params as { id: string }).id);
+    if (!item || !onDisk(item)) {
+      res.sendStatus(404);
+      return;
+    }
+    // Ranges are honoured, so the player can seek.
+    res.sendFile(item.file!, { dotfiles: "allow" });
   });
   player.get("/logo", (_req, res) => {
     const current = logo.current();
@@ -126,10 +130,6 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     res.type(current.type).set("X-Content-Type-Options", "nosniff").sendFile(current.file);
   });
   player.post("/event", (req, res) => {
-    if (!accepted()) {
-      res.sendStatus(403);
-      return;
-    }
     const { seq, type, value } = (req.body ?? {}) as { seq?: unknown; type?: unknown; value?: unknown };
     if (typeof seq !== "number" || !PLAYER_EVENTS.includes(type as PlayerEvent)) {
       res.sendStatus(400);
@@ -190,11 +190,11 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
     console.log(`[oneencode] reruns: risk notice version ${TERMS_VERSION} accepted`);
     res.json({ ok: true });
   });
-  // Everything below changes the channel.
-  control.use((req, res, next) => {
-    if (req.method === "GET" || accepted()) next();
-    else res.status(403).json({ error: "Accept the rerun channel notice first." });
-  });
+  const needsNotice = (_req: Request, res: Response, next: NextFunction) => {
+    if (accepted()) next();
+    else res.status(403).json({ error: "Read and accept the download notice first." });
+  };
+  control.post(["/import", "/downloads/start"], needsNotice);
 
   control.post("/add", (req, res) => {
     const ids = parseVideoIds(String(req.body?.text ?? "")).slice(0, MAX_ADD);
@@ -357,6 +357,10 @@ export function startReruns(dataFile: string | null = path.resolve(process.cwd()
       }
       if (name === "play" && store.data.hold) {
         res.status(409).json({ error: "A live show has the channel. Go back to reruns first." });
+        return;
+      }
+      if (name === "play" && !onDisk(store.get(id)!)) {
+        res.status(409).json({ error: "Download that video first." });
         return;
       }
       action(id);

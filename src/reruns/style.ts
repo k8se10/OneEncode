@@ -67,7 +67,7 @@ export const FIELDS: Field[] = [
 
   range("Timing", "barSeconds", "Now and next stays for", 5, 40, 1),
   range("Timing", "noticeSeconds", "Notices stay for", 5, 40, 1),
-  range("Timing", "cardSeconds", "Title card at least", 6, 20, 1),
+  range("Timing", "cardSeconds", "Title card at least", 2, 20, 1),
   toggle("Timing", "endingPromo", "Say what's next as a video ends"),
   toggle("Timing", "calmNights", "Calmer between midnight and 6"),
 
@@ -93,7 +93,7 @@ const BASE: Style = {
   entrance: "wipe", easing: "snappy", speed: 1, transition: "shuffle",
   backdrop: "stripes", density: 1, artwork: true,
   bugCorner: "tr", bugSize: 1, bugOpacity: 0.85, bugSpin: true,
-  barSeconds: 12, noticeSeconds: 14, cardSeconds: 7, endingPromo: true, calmNights: true,
+  barSeconds: 12, noticeSeconds: 14, cardSeconds: 5, endingPromo: true, calmNights: true,
   comingUp: "Coming up", continuing: "Continuing", now: "Now", next: "Next", repeat: "Repeat", notice: "Schedule change", liveIn: "Live in", liveShortly: "Live shortly", liveWord: "Live", standBy: "Stand by",
 };
 

@@ -58,6 +58,8 @@ export interface EngineOptions {
   clock?: PickerClock;
   maxRetries?: number;
   stallSeconds?: number;
+  /** Whether a video can be played right now; the app requires its downloaded file. */
+  available?: (item: LibraryItem) => boolean;
 }
 
 /** Without a poll for this long, no player is on screen: don't burn videos or retries. */
@@ -70,12 +72,10 @@ const STANDBY_MS = 10 * 60_000;
 const NOTICE_MS = 10 * 60_000;
 const DAY_MS = 86_400_000;
 
-/** YouTube error codes that will never succeed on a retry. */
+/** The video element's error codes that will never succeed on a retry. */
 const PERMANENT_ERRORS: Record<number, string> = {
-  100: "video removed or private",
-  101: "the owner doesn't allow embedding",
-  150: "the owner doesn't allow embedding",
-  153: "the owner doesn't allow embedding",
+  3: "the file is damaged or can't be decoded",
+  4: "the file is missing or in a format that can't be played",
 };
 
 /** A video whose title hasn't been fetched still has its id for one; never put that on air. */
@@ -107,7 +107,10 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     console.log(`[oneencode] reruns: on-screen notice: ${text}`);
   }
 
-  const playable = (id: string) => store.get(id)?.status === "ok";
+  const available = options.available ?? (() => true);
+  const canPlay = (item: LibraryItem | undefined) => !!item && item.status === "ok" && available(item);
+  const playable = (id: string) => canPlay(store.get(id));
+  const playableItems = () => store.data.items.filter(canPlay);
   const playerPresent = () => clock.now() - lastPoll <= PLAYER_GONE_MS;
 
   function begin(item: LibraryItem, from: number, record: boolean): void {
@@ -243,7 +246,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       if (first) next = store.get(first.id);
     }
     // With a single playable video it repeats; with none the channel idles.
-    next ??= store.data.items.find((item) => item.status === "ok");
+    next ??= playableItems()[0];
     if (next) begin(next, 0, true);
     else stop();
   }
@@ -256,7 +259,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     const need = count - queued.length - upcoming.length;
     if (need > 0) {
       const taken = [...busy, ...upcoming.map((pick) => pick.id)];
-      upcoming.push(...pickMany(store.data.items, store.data.history, need, taken, clock));
+      upcoming.push(...pickMany(playableItems(), store.data.history, need, taken, clock));
     }
     return [...queued, ...upcoming].slice(0, count);
   }
@@ -280,8 +283,8 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
   function wake(): void {
     if (current || store.data.hold) return;
     const saved = store.data.currentId ? store.get(store.data.currentId) : undefined;
-    if (saved && saved.status === "ok" && seq === 0) begin(saved, Math.max(0, store.data.resumeSeconds - 3), false);
-    else if (store.data.items.some((item) => item.status === "ok")) advance();
+    if (saved && canPlay(saved) && seq === 0) begin(saved, Math.max(0, store.data.resumeSeconds - 3), false);
+    else if (playableItems().length) advance();
   }
 
   /** Rejects times that clash with a slot of the same kind; a live show may cut into a rerun. */
@@ -484,7 +487,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     },
     playNow(id: string): boolean {
       const item = store.get(id);
-      if (!item || store.data.hold) return false;
+      if (!item || store.data.hold || !available(item)) return false;
       store.unflag(id);
       begin(item, 0, true);
       return true;

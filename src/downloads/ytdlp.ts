@@ -21,7 +21,7 @@ export const FRAME_RATES: Quality["fps"][] = [0, 60, 30];
  * Direct files come before streaming playlists, whose size is only a peak guess.
  */
 export function formatArgs({ height, fps }: Quality): string[] {
-  const sort = [height ? `res:${height}` : "res", fps ? `fps:${fps}` : "fps", "proto", "br"].join(",");
+  const sort = [height ? `res:${height}` : "res", fps ? `fps:${fps}` : "fps", "proto", "vcodec:vp9", "br"].join(",");
   return ["-f", "bv*+ba/b", "-S", sort, "--merge-output-format", "mp4/webm/mkv"];
 }
 

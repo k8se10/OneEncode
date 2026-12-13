@@ -1,14 +1,15 @@
-/* What the channel player does: follow the server, run the YouTube embed, and decide which graphics are up. */
+/* What the channel player does: follow the server, play the downloaded file, and decide which graphics are up. */
 (function () {
   const BAR_AFTER_START_MS = 1500, STRAP_GAP_MS = 900, ENDING_PROMO_MS = 60000;
   const $ = (id) => document.getElementById(id);
   const Look = window.OneEncodeLook;
   const params = new URLSearchParams(location.search);
   const demo = params.has('demo'), overlay = params.has('overlay');
-  let player = null, ready = false, playing = false;
-  let seq = -1, videoId = null, paused = false, latest = null, pending = null;
+  const player = $('player');
+  let playing = false, startAt = 0;
+  let seq = -1, videoId = null, paused = false, latest = null;
   let durationSentFor = null, barUntil = 0, barDueAt = 0, lastBar = Date.now(), strapUntil = 0, strapFree = 0;
-  let cardUp = true, card = null, cardShownAt = Date.now(), revealTimer = 0, logoVersion = null, promoFor = null, muted = false;
+  let cardUp = true, card = null, cardShownAt = Date.now(), revealTimer = 0, logoVersion = null, promoFor = null;
   const seenNotices = new Set(), notices = [];
 
   const calm = () => latest && latest.look.style.calmNights && new Date().getHours() < 6;
@@ -110,16 +111,21 @@
     });
   }
 
-  /** Wipe from the card to the video, once YouTube's own opening controls have gone. */
+  function play() {
+    // OBS plays with sound; an ordinary browser tab refuses until it has been clicked.
+    player.play().catch(() => { player.muted = true; player.play().catch(() => {}); });
+  }
+
+  /** Wipe from the card to the video, which starts as it is uncovered so nothing is missed. */
   function revealVideo() {
     if (!cardUp || revealTimer) return;
     revealTimer = setTimeout(() => {
       revealTimer = 0;
       hideCard(() => {
         barDueAt = Date.now() + BAR_AFTER_START_MS;
-        if (muted) { muted = false; player.unMute(); }
+        if (!paused) play();
       });
-    }, Math.max(5500, cardShownAt + (latest ? setting('cardSeconds') * 1000 : 0) - Date.now()));
+    }, Math.max(0, cardShownAt + (latest ? setting('cardSeconds') * 1000 : 0) - Date.now()));
   }
 
   // ---- the bar ----
@@ -181,53 +187,50 @@
   }
 
   // ---- the video ----
-  window.onYouTubeIframeAPIReady = function () {
-    player = new YT.Player('player', {
-      width: '100%', height: '100%',
-      playerVars: { autoplay: 1, controls: 0, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, origin: location.origin },
-      events: {
-        onReady: () => { ready = true; if (pending) { load(pending); pending = null; } },
-        onStateChange: (e) => {
-          playing = e.data === YT.PlayerState.PLAYING;
-          if (playing) { revealVideo(); post('playing', 0); }
-          else if (e.data === YT.PlayerState.ENDED) {
-            const next = latest && latest.next;
-            showCard('comingUp', next ? nameOf(next) : '', next ? artistOf(next) : '', next && next.videoId);
-            post('ended', 0);
-          }
-        },
-        onError: (e) => { showCard('standBy', 'We’ll be right back'); post('error', e.data); }
-      }
-    });
-  };
-
   /** The marked stretch covering this moment, if any. */
   const skipAt = (seconds) => ((latest && latest.skips) || []).find((s) => seconds >= s.from - 1 && seconds < s.to - 2);
   let jumpedTo = null;
 
   function load(state) {
-    muted = true;
-    player.mute();
     const start = state.startSeconds || 0;
     const skip = skipAt(start);
+    startAt = skip ? skip.to : start;
     jumpedTo = null;
-    player.loadVideoById({ videoId: state.videoId, startSeconds: skip ? skip.to : start });
+    player.muted = false;
+    player.src = '/player-api/media/' + encodeURIComponent(state.videoId);
   }
 
-  /** Called each second of playback: get past a "starting soon" or break screen. */
+  function unload() {
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+  }
+
+  /** Called each second of playback: jump past a "starting soon" or break screen. */
   function skipWaiting() {
     if (cardUp) return;
-    const skip = skipAt(player.getCurrentTime());
+    const skip = skipAt(player.currentTime);
     if (!skip || jumpedTo === skip.to) return;
     jumpedTo = skip.to;
-    if (player.getDuration() && skip.to >= player.getDuration() - 8) { post('ended', 0); return; }
-    showCard('continuing', nameOf(latest), artistOf(latest), videoId);
-    setTimeout(() => {
-      muted = true;
-      player.mute();
-      player.loadVideoById({ videoId: videoId, startSeconds: skip.to });
-    }, 900);
+    if (player.duration && skip.to >= player.duration - 8) { post('ended', 0); return; }
+    sting(() => { player.currentTime = skip.to; });
   }
+
+  player.addEventListener('loadedmetadata', () => { if (startAt) player.currentTime = startAt; });
+  player.addEventListener('canplay', revealVideo);
+  player.addEventListener('playing', () => { playing = true; post('playing', 0); });
+  player.addEventListener('pause', () => { playing = false; });
+  player.addEventListener('ended', () => {
+    playing = false;
+    const next = latest && latest.next;
+    showCard('comingUp', next ? nameOf(next) : '', next ? artistOf(next) : '', next && next.videoId);
+    post('ended', 0);
+  });
+  player.addEventListener('error', () => {
+    if (!player.getAttribute('src')) return;
+    showCard('standBy', 'We’ll be right back');
+    post('error', player.error ? player.error.code : 0);
+  });
 
   async function poll() {
     try {
@@ -239,7 +242,7 @@
         if (!seenNotices.has(notice.id)) { seenNotices.add(notice.id); notices.push(notice.text); }
       }
       if (!state.videoId) {
-        if (videoId && ready) player.stopVideo();
+        if (videoId) unload();
         videoId = null; seq = state.seq; playing = false;
         if (state.hold && state.hold.kind === 'live') showCard('liveWord', state.hold.title, '');
         else if (state.hold) showCard('liveShortly', state.hold.title, 'Stay with us');
@@ -250,11 +253,11 @@
       if (state.seq !== seq || state.videoId !== videoId) {
         seq = state.seq; videoId = state.videoId; durationSentFor = null;
         showCard(state.startSeconds > 30 ? 'continuing' : 'comingUp', nameOf(state), artistOf(state) || state.publishedText, state.videoId);
-        if (ready) load(state); else pending = state;
+        paused = state.paused;
+        load(state);
       }
-      if (!ready) return;
-      if (state.paused && !paused) { paused = true; player.pauseVideo(); }
-      else if (!state.paused && paused) { paused = false; player.playVideo(); }
+      if (state.paused && !paused) { paused = true; player.pause(); }
+      else if (!state.paused && paused) { paused = false; if (!cardUp) play(); }
     } catch (e) { /* server briefly unreachable: keep playing what we have */ }
   }
 
@@ -303,18 +306,14 @@
     setInterval(pollOverlay, 1000);
     pollOverlay();
   } else {
-    const script = document.createElement('script');
-    script.src = 'https://www.youtube.com/iframe_api';
-    document.head.appendChild(script);
     setInterval(poll, 1000);
     poll();
     // Heartbeat: the stall watchdog relies on this to know the video is really advancing.
     setInterval(() => {
-      if (!ready || !player.getPlayerState || player.getPlayerState() !== 1) return;
-      revealVideo(); // covers a video that carried on playing underneath a card
-      post('progress', Math.floor(player.getCurrentTime()));
+      if (!videoId || player.paused || player.ended || player.readyState < 3) return;
+      post('progress', Math.floor(player.currentTime));
       skipWaiting();
-      const duration = Math.floor(player.getDuration() || 0);
+      const duration = Math.floor(player.duration || 0);
       if (duration && durationSentFor !== videoId) { durationSentFor = videoId; post('duration', duration); }
     }, 1000);
   }

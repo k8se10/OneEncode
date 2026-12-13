@@ -1,15 +1,23 @@
 import express from "express";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startReruns } from "../../src/reruns/routes.js";
 import { TERMS_VERSION } from "../../src/reruns/terms.js";
 
+const id = "aaaaaaaaaaa";
 let close: () => void;
 let base: string;
+let file: string;
+let reruns: ReturnType<typeof startReruns>;
 
 beforeEach(async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
-  const reruns = startReruns(null, async (id) => id);
+  file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "oneencode-media-")), "stream.mp4");
+  fs.writeFileSync(file, "0123456789");
+  reruns = startReruns(null, async (video) => video);
   const app = express();
   app.use(express.json());
   app.use("/player-api", reruns.player);
@@ -22,21 +30,34 @@ beforeEach(async () => {
     server.close();
   };
 });
-afterEach(() => close());
+afterEach(() => {
+  close();
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+});
 
-const post = (path: string, body: unknown) =>
-  fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const post = (route: string, body: unknown) =>
+  fetch(base + route, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const state = async () => (await (await fetch(`${base}/player-api/state`)).json()) as { videoId: string | null };
 
-describe("rerun channel risk notice", () => {
-  it("blocks changes and playback until the current version is accepted", async () => {
-    expect((await post("/reruns/add", { text: "aaaaaaaaaaa" })).status).toBe(403);
-    expect((await state()).videoId).toBeNull();
-
+describe("downloaded files and the download notice", () => {
+  it("guards downloading with the current notice, and nothing else", async () => {
+    expect((await post("/reruns/add", { text: id })).status).toBe(200);
+    expect((await post("/reruns/downloads/start", { ids: [id] })).status).toBe(403);
     expect((await post("/reruns/accept", { version: TERMS_VERSION - 1 })).status).toBe(409);
     expect((await post("/reruns/accept", { version: TERMS_VERSION })).status).toBe(200);
+    // Past the notice, the next guard is proving the channel.
+    expect((await post("/reruns/downloads/start", { ids: [id] })).status).toBe(400);
+  });
 
-    expect((await post("/reruns/add", { text: "aaaaaaaaaaa" })).status).toBe(200);
-    expect((await state()).videoId).toBe("aaaaaaaaaaa");
+  it("plays only a downloaded file, and serves it in ranges so it can be sought", async () => {
+    await post("/reruns/add", { text: id });
+    expect((await state()).videoId).toBeNull();
+    expect((await fetch(`${base}/player-api/media/${id}`)).status).toBe(404);
+
+    reruns.store.get(id)!.file = file;
+    expect((await state()).videoId).toBe(id);
+    const part = await fetch(`${base}/player-api/media/${id}`, { headers: { Range: "bytes=2-4" } });
+    expect(part.status).toBe(206);
+    expect(await part.text()).toBe("234");
   });
 });

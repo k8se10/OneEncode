@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { acceptTerms, addReruns, downloadsPost, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, setGenre, setLabel, type Label, type RerunStatus } from "./rerunsApi";
+import { addReruns, downloadsPost, fetchReruns, rerunAction, rerunItemAction, saveRerunSettings, setGenre, setLabel, type Label, type RerunStatus } from "./rerunsApi";
 import { LiveControls, Schedule } from "./Schedule";
 import { MyVideos } from "./MyVideos";
 import { Look } from "./Look";
@@ -38,26 +38,6 @@ const LABELS: Array<[Label, string]> = [
   ["none", "No label"],
 ];
 
-function Notice({ terms, onAccept }: { terms: RerunStatus["terms"]; onAccept: () => void }) {
-  const [agreed, setAgreed] = useState(false);
-  return (
-    <section className="panel stack narrow live-panel">
-      <h2>{terms.title}</h2>
-      {terms.points.map((point) => (
-        <p key={point}>{point}</p>
-      ))}
-      <label>
-        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> {terms.agreement}
-      </label>
-      <div className="actions">
-        <button className="btn primary" disabled={!agreed} onClick={onAccept}>
-          Accept and continue
-        </button>
-      </div>
-    </section>
-  );
-}
-
 export function Channel({ token }: { token: string }) {
   const { reruns, refresh } = useReruns(token);
   const [links, setLinks] = useState("");
@@ -79,15 +59,6 @@ export function Channel({ token }: { token: string }) {
     }
     await refresh();
   };
-
-  if (!reruns.terms.accepted) {
-    return (
-      <div className="stack">
-        {error && <div className="alert">{error}</div>}
-        <Notice terms={reruns.terms} onAccept={() => void run(() => acceptTerms(token, reruns.terms.version))} />
-      </div>
-    );
-  }
 
   const add = () =>
     run(async () => {
@@ -125,7 +96,7 @@ export function Channel({ token }: { token: string }) {
           </div>
         ) : (
           <p className="hint">
-            {reruns.items.length ? "Starts when OBS opens the player below." : "Add some of your past streams to get started."}
+            {reruns.items.length ? "Starts when OBS opens the player below, once a stream has been downloaded." : "Import and download some of your past streams to get started."}
           </p>
         )}
         <div className={`check ${reruns.playerConnected ? "ok" : ""}`}>
@@ -223,7 +194,7 @@ export function Channel({ token }: { token: string }) {
               <span>{item.title}</span>
               <span className={item.status === "flagged" ? "readout error" : "readout"}>
                 {item.status === "flagged" ? `skipped: ${item.flagReason}` : item.durationSeconds ? clockTime(item.durationSeconds) : ""}
-                {item.fileQuality && ` · downloaded ${item.fileQuality}`}
+                {item.file ? ` · downloaded ${item.fileQuality ?? ""}` : " · not downloaded, so it won't play"}
                 {reruns.downloads.failed[item.id] && ` · ${reruns.downloads.failed[item.id]}`}
               </span>
             </div>
@@ -257,7 +228,7 @@ export function Channel({ token }: { token: string }) {
                   </option>
                 ))}
             </select>
-            {reruns.owner && !item.file && (
+            {reruns.owner && reruns.terms.accepted && !item.file && (
               <button
                 className="btn small"
                 disabled={reruns.downloads.job?.id === item.id || reruns.downloads.waiting.includes(item.id)}
@@ -266,7 +237,7 @@ export function Channel({ token }: { token: string }) {
                 Download
               </button>
             )}
-            <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "play"))}>
+            <button className="btn small" disabled={!item.file} onClick={() => run(() => rerunItemAction(token, item.id, "play"))}>
               Play now
             </button>
             <button className="btn small" onClick={() => run(() => rerunItemAction(token, item.id, "queue"))}>
