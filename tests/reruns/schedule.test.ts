@@ -108,6 +108,13 @@ describe("schedule", () => {
     expect(() => engine.removeSlot(made.id)).toThrow(/already started/);
   });
 
+  it("never puts a bare video id on screen", () => {
+    const { store, engine } = setup();
+    store.get(a)!.title = a;
+    engine.addSlot(slot({ kind: "rerun", videoId: a }));
+    expect(engine.snapshot().notices.at(-1)?.text).toContain("A past stream");
+  });
+
   it("refuses overlapping slots of the same kind but lets live cut into a rerun", () => {
     const { engine } = setup();
     engine.addSlot(slot({ kind: "rerun", videoId: a }));

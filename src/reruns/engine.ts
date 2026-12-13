@@ -78,6 +78,9 @@ const PERMANENT_ERRORS: Record<number, string> = {
   153: "the owner doesn't allow embedding",
 };
 
+/** A video whose title hasn't been fetched still has its id for one; never put that on air. */
+const onAirTitle = (item: LibraryItem) => (item.title === item.id ? "A past stream" : item.title);
+
 export function createEngine(store: RerunStore, options: EngineOptions = {}) {
   const clock = options.clock ?? systemClock;
   const maxRetries = options.maxRetries ?? 3;
@@ -140,7 +143,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     return known ? known * 1000 : slot.minutes * 60_000;
   }
 
-  const slotTitle = (slot: Slot) => (slot.kind === "live" ? slot.title : (store.get(slot.videoId ?? "")?.title ?? "Rerun"));
+  const slotTitle = (slot: Slot) => (slot.kind === "live" ? slot.title : (store.get(slot.videoId ?? "") ? onAirTitle(store.get(slot.videoId!)!) : "Rerun"));
   const airings = (from: number, to: number) => occurrences(store.data.slots, from, to, lengthMs);
   const pending = (from: number, to: number) => airings(from, to).filter((o) => !store.data.aired.includes(o.key));
 
@@ -165,7 +168,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     advance();
     store.save();
     const now = store.get(store.data.currentId ?? "");
-    if (now) announce(resuming?.id === now.id ? `${now.title} continues` : `Now showing: ${now.title}`);
+    if (now) announce(resuming?.id === now.id ? `${onAirTitle(now)} continues` : `Now showing: ${onAirTitle(now)}`);
   }
 
   function runSchedule(): void {
@@ -217,7 +220,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     }
     const id = store.data.delayed[0] ?? store.data.interrupted?.id ?? upNext(1)[0]?.id;
     const item = id ? store.get(id) : undefined;
-    if (item) return { kind: "rerun", videoId: item.id, title: item.title, at: endsAt };
+    if (item) return { kind: "rerun", videoId: item.id, title: onAirTitle(item), at: endsAt };
     return scheduled ? { kind: scheduled.slot.kind, videoId: scheduled.slot.videoId, title: slotTitle(scheduled.slot), at: scheduled.start } : null;
   }
 
@@ -391,7 +394,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
         videoId: current?.id ?? null,
         startSeconds: startAt,
         paused: phase === "paused",
-        title: current?.title ?? "",
+        title: current ? onAirTitle(current) : "",
         publishedText: current?.publishedText ?? "",
         overlayEveryMinutes: store.data.overlayEveryMinutes,
         next: nextProgramme(endsAt),

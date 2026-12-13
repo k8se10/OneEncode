@@ -181,11 +181,15 @@
 (function () {
   const BAR_MS = 12000, BAR_AFTER_START_MS = 1500, STRAP_MS = 14000, STRAP_GAP_MS = 900;
   const STING_MS = 1300, STING_STEP_MS = 70, STING_SWAP_MS = 760, CARD_MIN_MS = 2600;
+  // YouTube shows its own title and buttons for a few seconds as a video starts, so the card stays up
+  // that long with the video muted underneath. Rewinding afterwards would only bring them back.
+  const EMBED_SETTLE_MS = 5500;
   const $ = (id) => document.getElementById(id);
   let player = null, ready = false, playing = false;
-  let seq = -1, reload = -1, videoId = null, paused = false, latest = null, pending = null;
+  let seq = -1, videoId = null, paused = false, latest = null, pending = null;
   let durationSentFor = null, barUntil = 0, barDueAt = 0, lastBar = Date.now(), strapUntil = 0, strapFree = 0;
   let cardUp = true, cardKey = '', cardShownAt = Date.now(), revealTimer = 0, stingBusyUntil = 0, logoVersion = null;
+  let muted = false;
   const seenNotices = new Set(), notices = [];
 
   function post(type, value) {
@@ -251,8 +255,11 @@
     if (!cardUp || revealTimer) return;
     revealTimer = setTimeout(() => {
       revealTimer = 0; cardUp = false; cardKey = '';
-      sting(() => { $('card').classList.add('hidden'); barDueAt = Date.now() + BAR_AFTER_START_MS; });
-    }, Math.max(0, cardShownAt + CARD_MIN_MS - Date.now()));
+      sting(() => {
+        $('card').classList.add('hidden'); barDueAt = Date.now() + BAR_AFTER_START_MS;
+        if (muted) { muted = false; player.unMute(); }
+      });
+    }, Math.max(EMBED_SETTLE_MS, cardShownAt + CARD_MIN_MS - Date.now()));
   }
 
   function fillBar() {
@@ -294,7 +301,7 @@
     $('strap').classList.toggle('on', strap);
 
     const every = latest.overlayEveryMinutes * 60000;
-    if (every && playing && !cardUp && ((barDueAt && now >= barDueAt) || now - lastBar >= every)) {
+    if (every && playing && !cardUp && !strap && ((barDueAt && now >= barDueAt) || now - lastBar >= every)) {
       barDueAt = 0; lastBar = now; barUntil = now + BAR_MS;
       $('progressFill').style.width = '0';
       void $('progressFill').offsetWidth;
@@ -332,7 +339,11 @@
   script.src = 'https://www.youtube.com/iframe_api';
   document.head.appendChild(script);
 
-  function load(state) { player.loadVideoById({ videoId: state.videoId, startSeconds: state.startSeconds || 0 }); }
+  function load(state) {
+    muted = true;
+    player.mute();
+    player.loadVideoById({ videoId: state.videoId, startSeconds: state.startSeconds || 0 });
+  }
 
   async function poll() {
     try {
@@ -351,14 +362,11 @@
         else showCard('Stand by', 'Programmes will continue shortly');
         return;
       }
-      if (state.seq !== seq || state.reload !== reload) {
-        const changed = state.videoId !== videoId || state.reload !== reload;
-        seq = state.seq; reload = state.reload;
-        if (changed) {
-          videoId = state.videoId; durationSentFor = null;
-          showCard(state.startSeconds > 30 ? 'Continuing' : 'Coming up', state.title, state.publishedText);
-          if (ready) load(state); else pending = state;
-        }
+      // A new sequence number always means (re)load, even when it's the same video again.
+      if (state.seq !== seq || state.videoId !== videoId) {
+        seq = state.seq; videoId = state.videoId; durationSentFor = null;
+        showCard(state.startSeconds > 30 ? 'Continuing' : 'Coming up', state.title, state.publishedText);
+        if (ready) load(state); else pending = state;
       }
       if (!ready) return;
       if (state.paused && !paused) { paused = true; player.pauseVideo(); }

@@ -154,8 +154,10 @@ export function Schedule({ token, reruns, run }: { token: string; reruns: RerunS
                   {clock(airing.start)}–{clock(airing.end)}
                 </span>
                 <span className="card-body">
-                  {airing.title}
-                  {airing.weekly && <span className="hint"> · weekly</span>}
+                  <span>
+                    {airing.title}
+                    {airing.weekly && <span className="hint"> · weekly</span>}
+                  </span>
                 </span>
                 {started ? (
                   <span className="hint">on now</span>
