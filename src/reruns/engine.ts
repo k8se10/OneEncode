@@ -350,6 +350,17 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     else announce(what === "added" ? `New in the schedule: ${live}${title}, ${when}` : `${live}${title} is now at ${when}`);
   }
 
+  /**
+   * A slot taken off while it was on. Reruns held waiting for that live show
+   * carry on; a show already confirmed is ended by the streamer, and a video
+   * already playing is left to play.
+   */
+  function callOff(slot: Slot, title: string): void {
+    if (slot.kind !== "live" || store.data.hold?.kind !== "standby") return;
+    announce(`${title} has been called off`);
+    release();
+  }
+
   /** What's being announced right now; reading it starts nothing. */
   function announcements() {
     const now = clock.now();
@@ -458,20 +469,30 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       store.save();
       announceSlot(slot, "moved");
     },
+    /** Takes a slot off, even one that has started. */
     removeSlot(id: string): void {
-      const slot = editable(id);
+      const slot = store.data.slots.find((s) => s.id === id);
+      if (!slot) throw new Error("That slot no longer exists.");
+      const running = airings(clock.now(), clock.now() + 1).find((o) => o.slot.id === id);
       const at = nextStart(slot);
+      const title = slotTitle(slot);
       store.data.slots = store.data.slots.filter((s) => s !== slot);
+      // A YouTube stream taken off isn't to be offered straight back.
+      if (slot.youtube && !store.data.ignoredUpcoming.includes(slot.youtube)) store.data.ignoredUpcoming.push(slot.youtube);
       store.save();
-      announceSlot(slot, "off", at);
+      if (running) callOff(slot, title);
+      // A finished one-off has nothing left to tell viewers about.
+      else if (slot.weekly || slot.startsAt > clock.now()) announceSlot(slot, "off", at);
     },
-    /** Call off one airing of a slot. */
+    /** Call off one airing of a slot, including the one that's on. */
     skipAiring(id: string, start: number): void {
       const slot = store.data.slots.find((s) => s.id === id);
-      if (!slot || start <= clock.now()) throw new Error("That has already started.");
-      slot.skipped = [...slot.skipped.filter((time) => time > clock.now()), start];
+      const airing = slot && airings(clock.now(), Math.max(start, clock.now()) + 1).find((o) => o.slot.id === id && o.start === start);
+      if (!slot || !airing) throw new Error("That has already finished.");
+      slot.skipped = [...slot.skipped.filter((time) => time > clock.now() - DAY_MS), start];
       store.save();
-      announceSlot(slot, "off", start);
+      if (start <= clock.now()) callOff(slot, slotTitle(slot));
+      else announceSlot(slot, "off", start);
     },
     /** Confirms the live show that's waiting, or starts one right now. */
     goLive(title = "Live"): void {

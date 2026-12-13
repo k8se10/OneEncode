@@ -98,14 +98,26 @@ describe("schedule", () => {
     expect(engine.snapshot().videoId).toBe(first);
   });
 
-  it("tells viewers about every change and locks a slot once it starts", () => {
+  it("tells viewers about every change and locks a slot's details once it starts", () => {
     const { engine } = setup();
     const made = engine.addSlot(slot({}));
     engine.updateSlot(made.id, slot({ startsAt: now + 45 * MINUTE }));
     expect(engine.snapshot().notices).toHaveLength(2);
     now += 46 * MINUTE;
     expect(() => engine.updateSlot(made.id, slot({}))).toThrow(/already started/);
-    expect(() => engine.removeSlot(made.id)).toThrow(/already started/);
+    engine.removeSlot(made.id);
+    expect(engine.status().schedule).toHaveLength(0);
+  });
+
+  it("carries on with reruns when a live show that's due is taken off", () => {
+    const { engine } = setup();
+    const first = engine.snapshot().videoId;
+    const made = engine.addSlot(slot({}));
+    run(engine, 31);
+    expect(engine.snapshot().hold?.kind).toBe("standby");
+    engine.removeSlot(made.id);
+    expect(engine.snapshot()).toMatchObject({ videoId: first, hold: null });
+    expect(engine.snapshot().notices.map((n) => n.text)).toContain("Friday night has been called off");
   });
 
   it("counts viewers into a change of programme, which live overrides", () => {

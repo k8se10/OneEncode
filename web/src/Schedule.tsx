@@ -162,20 +162,18 @@ export function Schedule({ token, reruns, run }: { token: string; reruns: RerunS
                 {started ? (
                   <span className="hint">on now</span>
                 ) : (
-                  <>
-                    <button className="btn small" onClick={() => edit(airing)}>
-                      Edit
-                    </button>
-                    {airing.weekly && (
-                      <button className="btn small" onClick={() => run(() => slotAction(token, airing.slotId, "skip", airing.start))}>
-                        Skip this one
-                      </button>
-                    )}
-                    <button className="btn small danger" onClick={() => run(() => slotAction(token, airing.slotId, "remove"))}>
-                      Remove
-                    </button>
-                  </>
+                  <button className="btn small" onClick={() => edit(airing)}>
+                    Edit
+                  </button>
                 )}
+                {airing.weekly && (
+                  <button className="btn small" onClick={() => run(() => slotAction(token, airing.slotId, "skip", airing.start))}>
+                    Skip this one
+                  </button>
+                )}
+                <button className="btn small danger" onClick={() => run(() => slotAction(token, airing.slotId, "remove"))}>
+                  Remove
+                </button>
               </div>
             );
           })}

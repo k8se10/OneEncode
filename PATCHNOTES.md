@@ -31,6 +31,7 @@
 
 ### Fixed
 
+- **A slot that has started can be removed.** It showed “on now” with no way to take it off. Removing a live show that is waiting lets the reruns carry on. Its time and name still can't be edited.
 - **Waiting for OBS no longer times out.** Starting OneEncode before OBS used to exhaust the restart limit within a couple of minutes and mark the encode failed for good. It now waits indefinitely and shows `waiting`.
 - **Destinations pause and resume when OBS drops**, instead of crash-looping into a permanent failure.
 - **A platform or internet outage no longer stops a destination for good.** It keeps retrying with backoff and shows `problem` until it reconnects.
