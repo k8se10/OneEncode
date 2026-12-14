@@ -2,13 +2,18 @@
 
 ## Unreleased
 
-### Fixed
+## v0.3.2 — Beta (2026-12-14): the stream can end itself
 
-1. **Go Live's confirmation is no longer hidden.** Panels below it painted over the box, so its buttons couldn't be clicked.
+**Summary:** Fixes the hidden Go Live confirmation in 0.3.1, and lets an unattended stream finish on its own when nothing is left queued.
 
 ### What's New
 
-1. **The stream can end itself.** With **End the stream when the queue runs out**, the channel signs off after the last queued video and OneEncode stops sending to your platforms, so YouTube closes the broadcast. The closing card stays on screen after the channel stops, instead of promising that programmes will continue.
+1. **The stream can end itself.** With **End the stream when the queue runs out**, the channel signs off after the last queued video and OneEncode stops sending to your platforms, so YouTube closes the broadcast. It is off unless you turn it on.
+
+### Fixed
+
+1. **Go Live's confirmation is no longer hidden.** Panels below it painted over the box, so its buttons couldn't be clicked. The other pop-up boxes had the same fault.
+2. **The closing card stays up.** Once the channel stops it no longer switches to "Programmes will continue shortly".
 
 ## v0.3.1 — Beta (2026-12-13): nothing else to install
 
