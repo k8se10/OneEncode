@@ -275,7 +275,7 @@
       if (!state.videoId) {
         if (videoId) unload();
         videoId = null; seq = state.seq; playing = false;
-        if (state.signOff) showCard('standBy', 'That’s all for now', 'Thanks for watching');
+        if (state.signOff || state.ended) showCard('standBy', 'That’s all for now', 'Thanks for watching');
         else if (state.opening) showCard('startingSoon', state.channelName, '');
         else if (state.hold && state.hold.kind === 'live') showCard('liveWord', state.hold.title, '');
         else if (state.hold) showCard('liveShortly', state.hold.title, 'Stay with us');

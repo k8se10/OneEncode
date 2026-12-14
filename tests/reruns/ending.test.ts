@@ -47,6 +47,10 @@ describe("ending the stream by itself", () => {
     wait(engine, 5);
     expect(onEnd).toHaveBeenCalledTimes(1);
     expect(engine.status().onAir).toBe(false);
+    // The closing card stays up while the platform ends the broadcast.
+    expect(engine.snapshot()).toMatchObject({ videoId: null, ended: true });
+    engine.goOnAir();
+    expect(engine.snapshot().ended).toBe(false);
   });
 
   it("plays one video when nothing is queued at the start", () => {

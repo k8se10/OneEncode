@@ -8,7 +8,7 @@
 
 ### What's New
 
-1. **The stream can end itself.** With **End the stream when the queue runs out**, the channel signs off after the last queued video and OneEncode stops sending to your platforms, so YouTube closes the broadcast.
+1. **The stream can end itself.** With **End the stream when the queue runs out**, the channel signs off after the last queued video and OneEncode stops sending to your platforms, so YouTube closes the broadcast. The closing card stays on screen after the channel stops, instead of promising that programmes will continue.
 
 ## v0.3.1 — Beta (2026-12-13): nothing else to install
 

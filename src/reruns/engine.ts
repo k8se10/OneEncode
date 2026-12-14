@@ -41,6 +41,8 @@ export interface PlayerSnapshot {
   opening?: { at: number } | null;
   /** Set while the closing card is up; the stream ends at this time. */
   signOff: { at: number } | null;
+  /** The channel has been stopped; the closing card stays up until it goes on air again. */
+  ended: boolean;
   /** The last jump the streamer made in what's on; a player acts on each id once. */
   seek: { id: number; to: number } | null;
 }
@@ -131,6 +133,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
   /** Something has been on since the channel went on air. */
   let started = false;
   let signOffAt = 0;
+  let ended = false;
   let notices: Array<Notice & { at: number }> = [];
   let noticeId = clock.now();
 
@@ -311,6 +314,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
 
   /** Stops the channel, keeping the place in the video that was on. */
   function stopChannel(): void {
+    if (onAir) ended = true;
     onAir = false;
     startsAt = 0;
     signOffAt = 0;
@@ -448,6 +452,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
       ...announcements(),
       opening: opening() ? { at: startsAt } : null,
       signOff: signOffAt ? { at: signOffAt } : null,
+      ended,
       seek: jump,
       seq,
       reload,
@@ -484,6 +489,7 @@ export function createEngine(store: RerunStore, options: EngineOptions = {}) {
     goOnAir(opensIn = 0): void {
       if (onAir) return;
       onAir = true;
+      ended = false;
       started = false;
       startsAt = clock.now() + opensIn * 1000;
     },
